@@ -32,11 +32,11 @@ Object.assign(T.ShaderChunk, {
   fog_pars_fragment: `#ifdef USE_FOG\nuniform vec3 fogColor;uniform float fogNear,fogFar;varying vec3 vFogP;${SKY}\n#endif`,
   fog_fragment: `#ifdef USE_FOG
   float fogD=length(vFogP),thin=1.-sky[13].y;gl_FragColor.rgb=mix(gl_FragColor.rgb,pow(sky[5],vec3(2.2)),smoothstep(fogNear*.5,fogFar*.7,fogD)*.35*thin);
-  gl_FragColor.rgb=mix(gl_FragColor.rgb,skyCol(vFogP/fogD),smoothstep(fogNear,fogFar,fogD));\n#endif`
+  if(fogD>fogNear)gl_FragColor.rgb=mix(gl_FragColor.rgb,skyCol(vFogP/fogD),smoothstep(fogNear,fogFar,fogD)); // what is close by need not know the sky\n#endif`
 })
 
 const time = { value: 0 }, white = { value: 0 }
-export const heaven = new T.Mesh(new T.SphereGeometry(4000, 32, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { sky: skyNow, time, white }, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+export const heaven = new T.Mesh(new T.SphereGeometry(4000, 32, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { sky: skyNow, time, white }, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
   fragmentShader: `varying vec3 d;uniform float time,white;${SKY}
   float h(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
   float hs(vec2 p){p=fract(p*vec2(.1031,.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}
@@ -58,7 +58,7 @@ export const heaven = new T.Mesh(new T.SphereGeometry(4000, 32, 20), new T.Shade
     if(M.x>0.&&out_<.5)c=mix(c,vec3(.82,.86,.95)*M.y*M.y,dark);
     if(S.x>0.)c=mix(c,mix(vec3(2.,1.45,.6),vec3(2.6,2.4,1.9),smoothstep(-.05,.06,dot(n-sky[10],up)))*S.y*S.y,warm);
     gl_FragColor=vec4(mix(c,vec3(.75,.97,1.),white),1.);
-  }` })); heaven.renderOrder = -1; heaven.frustumCulled = false
+  }` })); heaven.renderOrder = 1; /* after the bricks, so only the sky that shows is worked out */ heaven.frustumCulled = false
 
 const V = () => new T.Vector3(), low = V(), v = V(), tint = new T.Color(), own = [], mixed = new T.Color()
 const lift = (up, y, out) => out.copy(low).addScaledVector(up, Math.tan(y)).normalize()
@@ -76,7 +76,7 @@ export function setSky(dt, { up, out, look, sunDir, sun, fill, scene, eye, R, fl
 
 // The picture is drawn aside first, so the low sun can throw rays past whatever stands in front of it
 export function painter(renderer, samples) {
-  const size = new T.Vector2(), target = new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType, samples }), shaft = { value: new T.Vector3() }, page = new T.Scene(), flat = new T.Camera(), at = V()
+  const size = new T.Vector2(), target = new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType, samples, resolveDepthBuffer: false }), shaft = { value: new T.Vector3() }, page = new T.Scene(), flat = new T.Camera(), at = V()
   page.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: target.texture }, shaft, shape: { value: 1 } }, vertexShader: 'varying vec2 uv_;void main(){uv_=uv;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader: `varying vec2 uv_;uniform sampler2D t;uniform vec3 shaft;uniform float shape;
     float bayer(vec2 f){ivec2 p=ivec2(f);int x=p.x&3,y=p.y&3,q=x^y;return float(((q&1)<<3)|((y&1)<<2)|(q&2)|((y&2)>>1))/16.+.03;}
@@ -86,10 +86,13 @@ export function painter(renderer, samples) {
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       gl_FragColor.rgb+=(b-.5)*.012;}` }))); page.children[0].frustumCulled = false
-  return (scene, camera) => {
+  const draw = (scene, camera) => {
     renderer.getDrawingBufferSize(size); if (target.width !== size.x || target.height !== size.y) target.setSize(size.x, size.y); page.children[0].material.uniforms.shape.value = size.x / size.y
     at.fromArray(now, 30).multiplyScalar(1000).add(camera.position); const ahead = v.fromArray(now, 30).dot(camera.getWorldDirection(low)); at.project(camera)
     shaft.value.set(at.x * .5 + .5, at.y * .5 + .5, ahead > 0 ? .3 * (1 - now[39]) * (1 - now[40]) * (1 - smoothstep(Math.max(Math.abs(at.x), Math.abs(at.y)), 1, 1.5)) : 0)
     renderer.setRenderTarget(target); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(page, flat)
   }
+  draw.samples = n => { if (target.samples !== n) { target.samples = n; target.dispose() } }
+  draw.warm = (scene, camera) => { renderer.setRenderTarget(target); renderer.compile(scene, camera); renderer.setRenderTarget(null) } // build every shader before it is needed, so the first splash or shot does not stutter
+  return draw
 }

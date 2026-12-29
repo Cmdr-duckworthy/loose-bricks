@@ -1,6 +1,6 @@
 // Everything made of plastic: the part shapes, the brick shapes and the real-world rare things.
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // Edges that turn away from you catch the sky, so machines and trees stand out from what is behind them
@@ -55,13 +55,13 @@ export const footGeo = c => mergeGeometries([box(2.6, .8, 2.6, c, 0, .4), box(1.
 // Bricks drawn by the thousand carry no colours of their own
 const lid = (r, h, x, y, z, n) => { const g = new T.CylinderGeometry(r, r, h, n, 1).toNonIndexed(); const p = g.attributes.position, keep = []; for (let i = 0; i < p.count; i += 3) if (p.getY(i) + p.getY(i + 1) + p.getY(i + 2) > -h * 1.2) keep.push(i, i + 1, i + 2) // no underside
   const o = new T.BufferGeometry(); for (const k of ['position', 'normal']) { const s = g.attributes[k], a = new Float32Array(keep.length * 3); keep.forEach((i, j) => a.set([s.getX(i), s.getY(i), s.getZ(i)], j * 3)); o.setAttribute(k, new T.BufferAttribute(a, 3)) } return o.translate(x, y, z) }
-const block = (w, h, d, y = 0) => { const g = new T.BoxGeometry(w, h, d).toNonIndexed(); g.deleteAttribute('uv'); return g.translate(0, y, 0) }
-const shade = list => { list.forEach((g, n) => { const p = g.attributes.position, m = g.attributes.normal, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) a.fill(n ? m.getY(i) > .5 ? 1.08 : .92 : m.getY(i) > .5 ? .86 : .96, i * 3, i * 3 + 3); g.setAttribute('color', new T.BufferAttribute(a, 3)) }); return mergeGeometries(list) } // flat tops sit a little darker than their studs
+const block = (w, h, d, y = 0, open) => { let g = new T.BoxGeometry(w, h, d); if (open) g.setIndex([...g.index.array].filter((_, i) => i < 18 || i > 23)); g = g.toNonIndexed(); g.deleteAttribute('uv'); return g.translate(0, y, 0) }
+const shade = list => { list.forEach((g, n) => { const p = g.attributes.position, m = g.attributes.normal, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) a.fill(n ? m.getY(i) > .5 ? 1.08 : .92 : m.getY(i) > .5 ? .86 : .96, i * 3, i * 3 + 3); g.setAttribute('color', new T.BufferAttribute(a, 3)) }); return mergeVertices(mergeGeometries(list)) } // corners are shared, so each is worked out once. Flat tops sit a little darker than their studs
 const four = f => [-1, 1].flatMap(x => [-1, 1].map(z => f(x, z)))
 export const brick1 = shade([block(.985, .985, .985), lid(.3, .2, 0, .59, 0, 8)])
 export const DEEP = 2 // a column of ground: unit footprint, its top at 0, this deep
-export const column = shade([block(.98, 1, .98, -.5), ...four((x, z) => lid(.15, .075 / DEEP, x * .25, .0375 / DEEP, z * .25, 7))])
-export const columnFar = shade([block(1, 1, 1, -.5)]), cloudBrick = shade([block(.985, .985, .985)])
+export const column = shade([block(.98, 1, .98, -.5, true), ...four((x, z) => lid(.15, .075 / DEEP, x * .25, .0375 / DEEP, z * .25, 7))])
+export const columnFar = shade([block(1, 1, 1, -.5, true)]), cloudBrick = shade([block(.985, .985, .985)])
 // Far off, studs are only painted on: n studs along each side of a tile, and joints between smaller bricks when it stands for several
 export const painted = (n, joints) => { const m = tinted.clone(); m.onBeforeCompile = s => {
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL,vF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL=position+vec3(.5,0.,.5);vF=normal;')
@@ -89,9 +89,9 @@ export const RADIUS = 100, water = wavy(new T.MeshStandardMaterial({ vertexColor
 export const BIT = .36, PANE = 0x9fe3f2
 const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]
 export function lay(cubes) { // cubes: Map of 'x,y,z' to a colour. Returns one shape, and the bricks it falls into
-  const pos = [], nor = [], col = [], lamp = [], bricks = [], used = new Set(), has = (x, y, z) => cubes.has(x + ',' + y + ',' + z), c = new T.Color(), list = [...cubes.keys()].map(k => k.split(',').map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0] || a[2] - b[2])
+  const pos = [], nor = [], col = [], lamp = [], idx = [], bricks = [], used = new Set(), has = (x, y, z) => cubes.has(x + ',' + y + ',' + z), c = new T.Color(), list = [...cubes.keys()].map(k => k.split(',').map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0] || a[2] - b[2])
   let dim = 1, lit = 0; const close = (x, y, z) => SIDES.reduce((n, [a, b, c]) => n + has(x + a, y + b, z + c), -1), shut = (f, n) => { dim = 1 - .055 * (close(...f(0)) + close(...f(n - 1))) } // corners and hollows get less light
-  const quad = (p, n, k) => { k *= dim; const [a, b, d, e] = p; for (const v of [a, b, d, a, d, e]) { pos.push(v[0] * BIT, v[1] * BIT, v[2] * BIT); nor.push(...n); col.push(c.r * k, c.g * k, c.b * k); lamp.push(lit) } }
+  const quad = (p, n, k) => { k *= dim; const o = pos.length / 3; idx.push(o, o + 1, o + 2, o, o + 2, o + 3); for (const v of p) { pos.push(v[0] * BIT, v[1] * BIT, v[2] * BIT); nor.push(...n); col.push(c.r * k, c.g * k, c.b * k); lamp.push(lit) } }
   const nubs = Array.from({ length: 7 }, (_, i) => [Math.cos(i / 6 * 6.2832) * .3, Math.sin(i / 6 * 6.2832) * .3])
   for (const [x, y, z] of list) { const key = x + ',' + y + ',' + z; if (used.has(key)) continue; const color = cubes.get(key); lit = +(color === PANE); const along = y & 1 ? 0 : 2; let n = 1; const want = (x * 7 + y * 3 + z * 5 & 3) + 1; while (n < want) { const k = along ? `${x},${y},${z + n}` : `${x + n},${y},${z}`; if (cubes.get(k) !== color || used.has(k)) break; n++ } for (let i = 0; i < n; i++) used.add(along ? `${x},${y},${z + i}` : `${x + i},${y},${z}`)
     const g = .02, X = along ? 1 : n, Z = along ? n : 1, x0 = x - .5 + g, x1 = x - .5 + X - g, y0 = y + g, y1 = y + 1 - g, z0 = z - .5 + g, z1 = z - .5 + Z - g, open = f => { for (let i = 0; i < n; i++) if (!has(...f(along ? x : x + i, along ? z + i : z))) return true; return false }; c.setHex(color).multiplyScalar(.94 + ((x * 31 + y * 17 + z * 13) & 7) * .014); let shown = false
@@ -100,7 +100,7 @@ export function lay(cubes) { // cubes: Map of 'x,y,z' to a colour. Returns one s
     for (const s of [-1, 1]) { if (open((a, b) => along ? [a + s, y, b] : [a, y, b + s])) { shown = true; shut(i => along ? [x + s, y, z + i] : [x + i, y, z + s], n); dim *= y ? 1 : .8; if (along) quad(s > 0 ? [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]] : [[x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [x0, y0, z0]], [s, 0, 0], .97); else quad(s > 0 ? [[x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [x0, y0, z1]] : [[x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0]], [0, 0, s], .97) }
       if (along ? !has(x, y, s > 0 ? z + n : z - 1) : !has(s > 0 ? x + n : x - 1, y, z)) { shown = true; shut(() => along ? [x, y, s > 0 ? z + n : z - 1] : [s > 0 ? x + n : x - 1, y, z], 1); dim *= y ? 1 : .8; if (along) quad(s > 0 ? [[x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [x0, y0, z1]] : [[x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0]], [0, 0, s], .97); else quad(s > 0 ? [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]] : [[x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [x0, y0, z0]], [s, 0, 0], .97) } }
     if (shown) for (let i = 0; i < n; i++) bricks.push([(along ? x : x + i) * BIT, (y + .5) * BIT, (along ? z + i : z) * BIT, color]) }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('lamp', new T.Float32BufferAttribute(lamp, 1)); return { geo: g, bricks }
+  const g = new T.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('lamp', new T.Float32BufferAttribute(lamp, 1)); return { geo: g, bricks }
 }
 
 // Rare things are real: metal, print and glass from a world where people are giants

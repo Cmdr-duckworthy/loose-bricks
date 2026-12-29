@@ -1,8 +1,9 @@
 // Every sound is made on the spot. Nothing plays until the first tap, as browsers insist
 let C = null, out, noise, motor, on = true
-export const toggle = () => { on = !on; if (out) out.gain.value = on ? .5 : 0; return on }
+export const toggle = () => { on = !on; if (out) out.gain.value = on ? .5 : 0; rest(); return on }
+const rest = () => { if (C) on && !document.hidden ? C.resume() : C.suspend() }; document.addEventListener('visibilitychange', rest) // nobody hears it: let the sound hardware sleep
 export function wake() {
-  if (C) return C.state === 'suspended' && C.resume(); const A = window.AudioContext || window.webkitAudioContext; if (!A) return; C = new A(); out = C.createGain(); out.gain.value = on ? .5 : 0; const k = C.createDynamicsCompressor(); out.connect(k).connect(C.destination)
+  if (C) return on && C.state === 'suspended' && C.resume(); const A = window.AudioContext || window.webkitAudioContext; if (!A) return; C = new A(); out = C.createGain(); out.gain.value = on ? .5 : 0; const k = C.createDynamicsCompressor(); out.connect(k).connect(C.destination)
   noise = C.createBuffer(1, C.sampleRate, C.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
   const o = C.createOscillator(), f = C.createBiquadFilter(), g = C.createGain(); o.type = 'sawtooth'; o.frequency.value = 40; f.type = 'lowpass'; f.frequency.value = 220; g.gain.value = 0; o.connect(f).connect(g).connect(out); o.start(); motor = { o, f, g }
 }
