@@ -1,5 +1,5 @@
 // Pixel Jet's flight model (its src/flight.js) and its thumb steering (flyTo in its main.js), with only what a plain jet and a propeller plane need.
-// The numbers are Pixel Jet's own. It thinks the world is flat: mockup.js bends that round the planet.
+// The numbers are Pixel Jet's own. It thinks the world is flat: game.js bends that round the planet.
 import { Vector3, Quaternion, Matrix4 } from 'three'
 export const DT = 1 / 60, G = 20
 const LIFT = .0085, A_STALL = .31, A0 = .04, V_STALL = 58, V_LIFT = 68, ROLL_T = 1.1

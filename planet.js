@@ -30,7 +30,7 @@ export const PALS = {
   coral: { sky: 0x2fb7b0, haze: 0xffe3d6, cloud: 0xffffff, sea: [0x10807f, 0x158c8a], shore: [0xffffff, 0xf6ece6], low: [0xff7f66, 0xff8f76, 0xf4715a], high: [0xd94b52, 0xe35a5d], peak: [0xffd34d, 0xffdc6e], props: ['tree', 'spire', 'tree', 'rock', 'house'], leaf: [0xffd34d, 0xffffff, 0x10807f] }
 }
 
-const flat = painted(2), fluff = painted(4, true)
+const flat = painted(1), fluff = painted(4, true)
 function shape(name, p, r) { // the trees, rocks and houses, as little cubes
   const m = new Map(), put = (x, y, z, c) => m.set(`${x},${y},${z}`, c), pick = a => a[Math.floor(r() * a.length)], leaf = pick(p.leaf), dark = new T.Color(leaf).multiplyScalar(.8).getHex(), big = (v, k) => Math.floor(r() * (k - v + 1)) + v
   const blob = (X, Y, Z, w, h, c) => { for (let x = -Math.ceil(w); x <= w; x++) for (let y = -Math.ceil(h); y <= h; y++) for (let z = -Math.ceil(w); z <= w; z++) if ((x * x + z * z) / (w * w) + y * y / (h * h) < .95 + r() * .18 && Y + y >= 0) put(X + x, Y + y, Z + z, typeof c === 'function' ? c(x, y, z) : c) }, post = (x, z, y0, y1, c, w = 2) => { for (let y = y0; y < y1; y++) for (let a = 0; a < w; a++) for (let b = 0; b < w; b++) put(x + a, y, z + b, c) }
@@ -45,6 +45,7 @@ function shape(name, p, r) { // the trees, rocks and houses, as little cubes
   const k = r(); if (k < .5) { for (let i = big(2, 4); i--;) { const x = big(-1, 1), z = big(-1, 1); post(x, z, 0, big(1, 3), pick([leaf, dark]), 1) } } else { const c = pick([0xffd34d, 0xffffff, 0xff5f7a, 0x4fa8ff]); for (const [x, z] of [[0, 0], [2, 1], [-1, 2]]) { post(x, z, 0, 2, dark, 1); put(x, 2, z, c) } } return { ...lay(m), hp: 1, r: .4, tall: 1 }
 }
 const glow = new T.SphereGeometry(1, 48, 32)
+const strip = (d, x, z) => d.y > 0 && Math.abs(d.x) * R < x && Math.abs(d.z) * R < z // on the runway
 export class Planet {
   constructor(def) { // def: name, seed, pal, at (place in its system), level, prize, rare
     Object.assign(this, def); this.look = PALS[this.pal]; this.group = new T.Group(); this.place(this.at); this.level_ = new Int8Array(6 * N * N); this.shade = new Uint32Array(6 * N * N); this.bed = new Int8Array(6 * N * N) // the bed is the level, but below nought where there is sea
@@ -53,7 +54,8 @@ export class Planet {
     for (let f = 0, n = 0; f < 6; f++) { for (let j = 0; j <= M; j++) for (let i = 0; i <= M; i++) big[j * (M + 1) + i] = fbm(toDir(f, i * 2 / M - 1, j * 2 / M - 1, d), 1.7, this.seed, 3) // the lie of the land needs few samples; only the detail is asked brick by brick
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++, n++) { toDir(f, (i + .5) * 2 / N - 1, (j + .5) * 2 / N - 1, d); const x = (i + .5) / 5, y = (j + .5) / 5, X = Math.floor(x), Y = Math.floor(y), o = Y * (M + 1) + X, u = x - X, v = y - Y, lie = lerp(lerp(big[o], big[o + 1], u), lerp(big[o + M + 1], big[o + M + 2], u), v), rough = vn(d.x * 21 + 50, d.y * 21 + 50, d.z * 21 + 50, this.seed + 5) - .5
         let e = (lie - .46) * 44 + rough * 1.5; if (e > 5) e = 5 + (e - 5) * 1.3 + rough * 1.6; for (const [c, w] of [[this.pad, .3], [this.den, .4], [this.spot, .14]]) e = lerp(1.3 + rough * .4, e, smoothstep(d.angleTo(c), w * .55, w * 1.5))
-        const h = this.level_[n] = clamp(Math.round(e * 3), 0, ROCK), k = hash(i >> 1, j, f, this.seed), t = h === 0 ? 'sea' : h < 5 && lie < .55 && d.angleTo(this.pad) > .3 ? 'shore' : h < 16 ? 'low' : h < 26 ? 'high' : 'peak'; this.shade[n] = pick(p[t], k); this.bed[n] = h || -clamp(Math.round(e * -1.6), 1, 8) } }
+        const h = this.level_[n] = clamp(Math.round(e * 3), 0, ROCK), k = hash(i >> 1, j, f, this.seed), t = h === 0 ? 'sea' : h < 5 && lie < .55 && d.angleTo(this.pad) > .3 ? 'shore' : h < 16 ? 'low' : h < 26 ? 'high' : 'peak'; this.shade[n] = pick(p[t], k); this.bed[n] = h || -clamp(Math.round(e * -1.6), 1, 8)
+        if (f === 2) { const x = Math.abs(((j + .5) * 2 / N - 1) * Q * R), z = Math.abs(((i + .5) * 2 / N - 1) * Q * R), s = smoothstep(Math.max((x - 4) / 6, (z - 30) / 26), 0, 1); if (s < 1) { if (!h) this.shade[n] = p.shore[n & 1]; this.bed[n] = this.level_[n] = Math.round(lerp(4, Math.max(h, 1), s)); if (!s) this.shade[n] = x > 3.2 ? 0xf2f4f5 : x < .4 && (i >> 2) % 2 ? 0xffc42e : (i >> 1) + (j >> 1) & 1 ? 0x5a6570 : 0x646f7a } } } } // the runway, through the pad and square to the bricks
     this.faces = FACES.map((_, f) => this.shell(f)); this.group.add(...this.faces)
     const halo = new T.Mesh(glow, new T.ShaderMaterial({ side: T.BackSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { c: { value: new T.Color(p.haze) } }, vertexShader: 'varying vec3 n,e;void main(){n=normalize(normalMatrix*normal);vec4 q=modelViewMatrix*vec4(position,1.);e=normalize(-q.xyz);gl_Position=projectionMatrix*q;}', fragmentShader: 'uniform vec3 c;varying vec3 n,e;void main(){float k=max(0.,-dot(n,e));gl_FragColor=vec4(c,pow(smoothstep(0.,.6,k),2.2)*.45);}' })); halo.scale.setScalar(R * 1.2); this.halo = halo; this.group.add(halo); this.clouds()
   }
@@ -107,8 +109,8 @@ export class Planet {
     const r = rng(this.seed + 9), p = this.look, pick = a => a[Math.floor(r() * a.length)]; this.props = []; this.kinds = []; this.was = null
     for (const name of [...new Set(p.props)]) for (let i = 0; i < 3; i++) this.kinds.push({ name, ...shape(name, p, r), list: [] }); for (let i = 0; i < 5; i++) this.kinds.push({ name: 'small', small: true, ...shape('small', p, r), list: [] })
     const stand = (k, d, g) => { const at = d.clone().multiplyScalar(g - .1), q = new T.Quaternion().setFromUnitVectors(V(0, 1, 0), d).multiply(new T.Quaternion().setFromAxisAngle(V(0, 1, 0), r() * 6.28)), o = { d, at, q, k, m: new T.Matrix4().compose(at, q, v3.setScalar(k.small ? .62 : 1)), hp: k.hp, r: k.r, tall: k.tall }; k.list.push(o); return o }
-    for (let t = 0; this.props.length < 230 && t < 1200; t++) { const d = V(r() - .5, r() - .5, r() - .5).normalize(); if (d.angleTo(this.pad) < .13 || d.angleTo(this.den) < .3 || d.angleTo(this.spot) < .09) continue; const g = this.ground(d); if (g < R + 1 || this.props.some(o => o.d.angleTo(d) < .055)) continue; const name = pick(p.props); this.props.push(stand(pick(this.kinds.filter(k => k.name === name)), d, g)) }
-    const small = this.kinds.filter(k => k.small); for (let t = 0; t < 2600; t++) { const d = V(r() - .5, r() - .5, r() - .5).normalize(), g = this.ground(d); if (g > R + 1) stand(pick(small), d, g + .1) }
+    for (let t = 0; this.props.length < 230 && t < 1200; t++) { const d = V(r() - .5, r() - .5, r() - .5).normalize(); if (d.angleTo(this.pad) < .13 || strip(d, 9, 48) || d.angleTo(this.den) < .3 || d.angleTo(this.spot) < .09) continue; const g = this.ground(d); if (g < R + 1 || this.props.some(o => o.d.angleTo(d) < .055)) continue; const name = pick(p.props); this.props.push(stand(pick(this.kinds.filter(k => k.name === name)), d, g)) }
+    const small = this.kinds.filter(k => k.small); for (let t = 0; t < 2600; t++) { const d = V(r() - .5, r() - .5, r() - .5).normalize(), g = this.ground(d); if (g > R + 1 && !strip(d, 5, 34)) stand(pick(small), d, g + .1) }
     for (const k of this.kinds) { k.mesh = new T.InstancedMesh(k.geo, plastic, Math.max(1, k.list.length)); k.mesh.castShadow = !k.small; k.mesh.receiveShadow = true; k.mesh.frustumCulled = false; k.mesh.count = 0; this.group.add(k.mesh) }
   }
   smash(o, spill, most = 70) { // spill(at, colour) for the bricks it was made of
