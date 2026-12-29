@@ -1,8 +1,9 @@
 // Loose Bricks. Positions are measured from the middle of the planet you are at, so "up" is always the way out.
 import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { PARTS, partGeo, beamGeo, footGeo, plastic, tinted, brick1, RARE, sky } from './bricks.js'
+import { PARTS, partGeo, beamGeo, footGeo, plastic, tinted, brick1, RARE } from './bricks.js'
 import { Planet, R, rng, PALS } from './planet.js'
+import { heaven, setSky, painter, clock as hours } from './sky.js'
 import * as sfx from './sound.js'
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp, lerp, smoothstep } = T.MathUtils, rand = (a = 1, b = 0) => b + Math.random() * (a - b)
@@ -18,11 +19,8 @@ const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .3, 9000); 
 scene.environment = new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .03).texture; scene.environmentIntensity = .42; scene.fog = new T.Fog(0xffffff, 60, 400) // three.js ignores a material's own envMapIntensity here. At full strength the room light washes every shadow out
 const sun = new T.DirectionalLight(0xffe9c8, 3.3), fill = new T.HemisphereLight(0xbcdcff, 0x9a8f80, 1.4), sunDir = V(.5, .75, .35).normalize(); sun.castShadow = true; sun.shadow.mapSize.setScalar(touch ? 1024 : 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .05
 Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 10, far: 190 }); scene.add(sun, sun.target, fill)
-const heaven = new T.Mesh(new T.SphereGeometry(4000, 32, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { up: { value: Y.clone() }, top: { value: new T.Color() }, low: { value: new T.Color() }, k: { value: 0 }, w: { value: 0 }, sun: { value: sunDir } }, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `uniform vec3 up,top,low,sun;uniform float k,w;varying vec3 d;float h(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-  void main(){vec3 n=normalize(d);float e=dot(n,up);vec3 s=mix(low,top,smoothstep(-.12,.55,e));float l=max(0.,dot(n,sun));s+=vec3(1.,.82,.55)*(pow(l,6.)*.16+pow(l,60.)*.3);vec3 g=floor(n*130.),f=fract(n*130.)-.5;float r=h(g),t=step(.988,r)*smoothstep(.32,.1,length(f))*(.45+.55*fract(r*91.));vec3 o=mix(vec3(.006,.014,.026),vec3(.012,.045,.07),smoothstep(-.6,.8,n.x*.6+n.y*.5))+t*vec3(1.,.95,.85);float disc=smoothstep(.9988,.9991,l);s+=disc*vec3(1.,.9,.7);o+=disc*vec3(1.,.95,.85)+vec3(1.,.85,.6)*pow(l,90.)*.2;
-  gl_FragColor=vec4(mix(mix(s,o,k),vec3(.75,.97,1.),w),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` })); heaven.renderOrder = -1; heaven.frustumCulled = false; scene.add(heaven)
-let ratio = Math.min(devicePixelRatio, touch ? 1.75 : 2)
+scene.add(heaven)
+const picture = painter(renderer, touch ? 2 : 4); let ratio = Math.min(devicePixelRatio, touch ? 1.75 : 2)
 const fit = () => { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 70 : 56; camera.updateProjectionMatrix() }; addEventListener('resize', fit); fit()
 
 // ---------------------------------------------------------------- loose things
@@ -285,8 +283,9 @@ function watch(dt) {
   else { const n = V(0, 0, -1).applyQuaternion(ship), u = V(0, 1, 0).applyQuaternion(ship); far = (mode === 'jump' ? 13 : 10 + (trip.v || 0) * .012) * wide; if (mode === 'land') { up.copy(trip.up); n.copy(trip.fwd); u.copy(up); const k = smoothstep(T0, 0, 1.4); far = 13 * wide; c.copy(me.pos).addScaledVector(n, -far).addScaledVector(u, lerp(3, 6, k)); eye.lerp(c, damp(4, dt)); const l = here.top(b.copy(eye).normalize()) + 1.2; if (eye.length() < l) eye.setLength(l); gaze.lerp(b.copy(me.pos), damp(9, dt)); camera.up.lerp(up, damp(3, dt)).normalize() } else { c.copy(me.pos).addScaledVector(n, -far).addScaledVector(u, 3.3); eye.copy(c); gaze.copy(me.pos).addScaledVector(n, 20).addScaledVector(u, 2); camera.up.lerp(u, T0 < 1 && mode === 'space' ? damp(6, dt) : 1).normalize() } }
   camera.position.copy(eye); if (shake > .01) camera.position.add(b.randomDirection().multiplyScalar(shake * .28)); shake *= Math.exp(-dt * 5); camera.lookAt(gaze); camera.updateMatrixWorld()
   const e = camera.position, alt = e.length() - R; a.copy(e).normalize(); let night = smoothstep(alt, 24, 135); if (mode === 'jump') night = 1
-  const u = heaven.material.uniforms; heaven.position.copy(e); u.up.value.copy(a); u.top.value.setHex(here.look.sky); u.low.value.setHex(here.look.haze); sky.value.setHex(here.look.haze); u.k.value = night; u.w.value = mode === 'jump' ? Math.max(0, 1 - Math.abs(T0 - 4.3) * 3) + Math.max(0, 1 - T0 * 4) : 0; scene.fog.color.setHex(here.look.haze); scene.fog.near = 45 + alt * 4; scene.fog.far = 260 + alt * 14 + night * 9000
-  if (sunDir.dot(a) < .5 && night < .5) sunDir.addScaledVector(a, dt * 1.5 + (T0 < .1 ? 2 : 0)).normalize(); const t = mode === 'found' ? rare.g.position : me.pos; sun.target.position.copy(t); sun.position.copy(t).addScaledVector(sunDir, 95); fill.position.copy(a); for (const p of planets) { p.halo.visible = p !== here || alt > 30; p.halo.material.uniforms.c.value.setHex(p.look.haze).multiplyScalar(p === here ? smoothstep(alt, 30, 120) : 1) } here.see(e, LB.film)
+  heaven.position.copy(e); scene.fog.near = 45 + alt * 4; scene.fog.far = 260 + alt * 14 + night * 9000
+  const steep = sunDir.dot(a); if (night < .5 && (steep < .45 || steep > .8)) sunDir.addScaledVector(a, (steep < .45 ? 1 : -1) * (dt * 1.5 + (T0 < .1 ? 2 : 0))).normalize()
+  setSky(dt, { up: a, out: night, look: here.look, sunDir, sun, fill, scene, eye: e.length(), R, flash: mode === 'jump' ? Math.max(0, 1 - Math.abs(T0 - 4.3) * 3) + Math.max(0, 1 - T0 * 4) : 0 }); const t = mode === 'found' ? rare.g.position : me.pos; sun.target.position.copy(t); sun.position.copy(t).addScaledVector(sunDir, 95); fill.position.copy(a); for (const p of planets) { p.halo.visible = p !== here || alt > 30; p.halo.material.uniforms.c.value.setHex(p.look.haze).multiplyScalar(p === here ? smoothstep(alt, 30, 120) : 1) } here.see(e, LB.film)
 }
 
 // ---------------------------------------------------------------- words on the screen
@@ -322,6 +321,6 @@ let clock = 0; function step(dt) {
   if (mode !== 'drive' && mode !== 'space') sfx.engine(0, 0); watch(dt); if (mode === 'drive' && me.alive) { aim(); if (inp.fire) { const k = shoot(me.m, aimAt, true); if (k) { me.f -= k * .5; shake = Math.max(shake, k * .3) } } } if (!$('hud').hidden) words(dt)
 }
 let last = 0, slowT = 0, frames = 0; function loop(t) { requestAnimationFrame(loop); if (LB.manual) return; const dt = Math.min(.05, (t - last) / 1000 || .016); if (t - last > 300) { last = t; return } last = t; if (!$('how').hidden || !$('chart').hidden) return
-  step(dt); renderer.render(scene, camera); slowT += dt; if (++frames === 90) { if (slowT / 90 > .026 && ratio > .8) { ratio = Math.max(.75, ratio * .8); fit() } frames = slowT = 0 } } // slow phone: fewer pixels
-const LB = window.LB = { manual: false, film: false, step, me, look, inp, hand, key, set, act, take, launch, touchdown, course, build, done, tap, say, arrive, enter, bolt, fix, renderer, scene, camera, get mode() { return mode }, get boss() { return boss }, get foes() { return foes }, get here() { return here }, get planets() { return planets }, get rare() { return rare }, get save() { return save }, get ship() { return ship }, get prize() { return prize }, draw: () => renderer.render(scene, camera), PLANS, remake, eye, gaze, sun: sunDir, T, logo } // for tests and filming
+  step(dt); picture(scene, camera); slowT += dt; if (++frames === 90) { if (slowT / 90 > .026 && ratio > .8) { ratio = Math.max(.75, ratio * .8); fit() } frames = slowT = 0 } } // slow phone: fewer pixels
+const LB = window.LB = { manual: false, film: false, step, me, look, inp, hand, key, set, act, take, launch, touchdown, course, build, done, tap, say, arrive, enter, bolt, fix, renderer, scene, camera, get mode() { return mode }, get boss() { return boss }, get foes() { return foes }, get here() { return here }, get planets() { return planets }, get rare() { return rare }, get save() { return save }, get ship() { return ship }, get prize() { return prize }, draw: () => picture(scene, camera), hours, PLANS, remake, eye, gaze, sun: sunDir, T, logo } // for tests and filming
 enter(save.sys); me.alive = true; remake(); arrive(planets[save.on] || planets[0]); me.put(here.pad); set('menu'); watch(.016); $('play').textContent = save.began ? 'Carry on' : 'Play'; $('wait').remove(); addEventListener('pagehide', keep); requestAnimationFrame(loop)

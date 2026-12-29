@@ -4,9 +4,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // Edges that turn away from you catch the sky, so machines and trees stand out from what is behind them
-export const sky = { value: new T.Color(0xcfeaf6) }
 export const plastic = new T.MeshStandardMaterial({ vertexColors: true, roughness: .28, metalness: 0, envMapIntensity: .46 })
-plastic.onBeforeCompile = s => { s.uniforms.sky = sky; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 sky;').replace('#include <opaque_fragment>', 'outgoingLight+=sky*(.12+diffuseColor.rgb)*.55*pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);\n#include <opaque_fragment>') }
+plastic.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float lamp;varying float vLamp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLamp=lamp;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLamp;').replace('#include <opaque_fragment>', `#ifdef USE_FOG
+  outgoingLight+=pow(sky[1],vec3(2.2))*(.12+diffuseColor.rgb)*.6*pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);outgoingLight+=vLamp*sky[13].x*vec3(1.7,.95,.35);
+  #endif
+  #include <opaque_fragment>`) } // lamp: a window, lit after dark. Shapes without one read 0
 export const tinted = new T.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: 0, envMapIntensity: .42 }) // for instances, coloured one by one
 
 const tint = (g, c) => {
@@ -64,6 +66,7 @@ export const columnFar = shade([block(1, 1, 1, -.5)]), cloudBrick = shade([block
 export const painted = (n, joints) => { const m = tinted.clone(); m.onBeforeCompile = s => {
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL,vF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL=position+vec3(.5,0.,.5);vF=normal;')
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vL,vF;').replace('#include <color_fragment>', `#include <color_fragment>
+  ${joints ? 'totalEmissiveRadiance*=pow(sky[7],vec3(2.2))*(1.-.8*sky[13].x);' : ''}
   { vec2 u=vL.xz*float(${n}),w=fwidth(u);float far=1.-smoothstep(.25,.9,max(w.x,w.y));
     {vec2 g=abs(fract(vL.xz)-.5),h=fwidth(vL.xz);vec2 k=smoothstep(.5-h*1.2-.008,vec2(.5),g)*(1.-smoothstep(.05,.3,h));if(vF.y>.5)diffuseColor.rgb*=1.-.4*max(k.x,k.y);}
     if(vF.y>.5){vec2 p=fract(u)-.5;float r=length(p),b=max(w.x,w.y)*.7+.02;float top=1.-smoothstep(.3-b,.3+b,r),rim=smoothstep(.28,.32,r)*(1.-smoothstep(.36,.46+b,r));diffuseColor.rgb*=mix(1.,1.+.22*top-.3*rim*(.6+.6*dot(p/max(r,.01),vec2(.7,.7))),far);}
@@ -71,28 +74,33 @@ export const painted = (n, joints) => { const m = tinted.clone(); m.onBeforeComp
 // The sea: see-through bricks that ride up and down. swell() in planet.js is the same sum, so what floats sits on what you see
 export const SEA = { t: { value: 0 }, foam: { value: new T.Color() }, glow: { value: 0 } }
 const wavy = m => { const was = m.onBeforeCompile, key = m.customProgramCacheKey(); m.transparent = true; m.onBeforeCompile = s => { was(s); Object.assign(s.uniforms, SEA)
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float t;varying float vH;').replace('#include <begin_vertex>', `#include <begin_vertex>
-  {vec3 c=instanceMatrix[3].xyz;float r=length(c);c*=${RADIUS}./r;float s=.1*sin(dot(c,vec3(.31,.17,.23))+t*1.3)+.07*sin(dot(c,vec3(-.19,.37,.29))+t*1.9)+.035*sin(dot(c,vec3(.9,-.7,.6))+t*2.7);transformed.y+=s/${DEEP}.;vH=s+r-${RADIUS}.;}`)
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 foam;uniform float glow;varying float vH;').replace('#include <opaque_fragment>', `outgoingLight+=diffuseColor.rgb*glow;float edge=pow(1.-saturate(dot(normal,normalize(vViewPosition))),4.);diffuseColor.a=min(1.,diffuseColor.a+edge*.3);
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float t;varying float vH;varying vec3 vG;').replace('#include <begin_vertex>', `#include <begin_vertex>
+  {vec3 c=instanceMatrix[3].xyz;float r=length(c);c*=${RADIUS}./r;float s=.1*sin(dot(c,vec3(.31,.17,.23))+t*1.3)+.07*sin(dot(c,vec3(-.19,.37,.29))+t*1.9)+.035*sin(dot(c,vec3(.9,-.7,.6))+t*2.7);transformed.y+=s/${DEEP}.;vH=s+r-${RADIUS}.;vG=vec3((position.xz+.5)*2.,normal.y>.5?fract(sin(dot(floor(c*3.),vec3(12.99,78.23,37.72)))*4375.85):-1.);}`)
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 foam;uniform float glow,t;varying float vH;varying vec3 vG;').replace('#include <opaque_fragment>', `outgoingLight+=diffuseColor.rgb*glow;float edge=pow(1.-saturate(dot(normal,normalize(vViewPosition))),4.);diffuseColor.a=min(1.,diffuseColor.a+edge*.3);
+  {float fogD_=length(vFogP);vec3 d=vFogP/fogD_,n=transpose(mat3(viewMatrix))*normal,r=reflect(d,n);r+=sky[12]*max(0.,.05-dot(r,sky[12]));
+    outgoingLight=mix(outgoingLight,skyCol(normalize(r)),(1.-glow)*.65*pow(1.-saturate(-dot(d,n)),3.)); // the sky lies on the water
+    float moon=step(.5,sky[13].x),path=smoothstep(.86,1.,dot(flatten(d),flatten(moon>.5?sky[11]:sky[10])));path*=path*(1.-glow)*(1.-sky[13].y);
+    if(vG.z>=0.){vec2 stud=floor(vG.xy);float id=floor(vG.z*997.+.5)/997.;float w=fract(id*7.+dot(stud,vec2(.37,.61))),tw=fract(sin((w+floor(t*2.2+w*7.)*.61)*127.1)*43758.5),top=smoothstep(.34,.28,length(fract(vG.xy)-.5)); // glints: Pixel Jet's, one to a stud
+      float on=step(.994-.34*path*smoothstep(3.,28.,fogD_),tw)*max(top,smoothstep(.2,.6,fwidth(vG.x)));outgoingLight+=on*mix(pow(sky[7],vec3(2.2)),vec3(1.,.86,.55),path*(1.-moon))*(.5+1.3*path);diffuseColor.a=max(diffuseColor.a,on);}}
   #include <opaque_fragment>`).replace('#include <color_fragment>', `#include <color_fragment>
   {float k=smoothstep(.14,.5,vH);diffuseColor.rgb=mix(diffuseColor.rgb*(1.+.9*clamp(vH,-.3,.2)),foam,k*.8);diffuseColor.a=min(1.,diffuseColor.a+k*.3);}`) }; m.customProgramCacheKey = () => 'sea' + key; return m }
 export const RADIUS = 100, water = wavy(new T.MeshStandardMaterial({ vertexColors: true, roughness: .14, envMapIntensity: .7 })), waterFar = wavy(painted(2))
 // Things that stand about are worked out as little cubes, laid as long bricks with staggered joints, and only the sides you can see are kept
-export const BIT = .36
+export const BIT = .36, PANE = 0x9fe3f2
 const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]
 export function lay(cubes) { // cubes: Map of 'x,y,z' to a colour. Returns one shape, and the bricks it falls into
-  const pos = [], nor = [], col = [], bricks = [], used = new Set(), has = (x, y, z) => cubes.has(x + ',' + y + ',' + z), c = new T.Color(), list = [...cubes.keys()].map(k => k.split(',').map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0] || a[2] - b[2])
-  let dim = 1; const close = (x, y, z) => SIDES.reduce((n, [a, b, c]) => n + has(x + a, y + b, z + c), -1), shut = (f, n) => { dim = 1 - .055 * (close(...f(0)) + close(...f(n - 1))) } // corners and hollows get less light
-  const quad = (p, n, k) => { k *= dim; const [a, b, d, e] = p; for (const v of [a, b, d, a, d, e]) { pos.push(v[0] * BIT, v[1] * BIT, v[2] * BIT); nor.push(...n); col.push(c.r * k, c.g * k, c.b * k) } }
+  const pos = [], nor = [], col = [], lamp = [], bricks = [], used = new Set(), has = (x, y, z) => cubes.has(x + ',' + y + ',' + z), c = new T.Color(), list = [...cubes.keys()].map(k => k.split(',').map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0] || a[2] - b[2])
+  let dim = 1, lit = 0; const close = (x, y, z) => SIDES.reduce((n, [a, b, c]) => n + has(x + a, y + b, z + c), -1), shut = (f, n) => { dim = 1 - .055 * (close(...f(0)) + close(...f(n - 1))) } // corners and hollows get less light
+  const quad = (p, n, k) => { k *= dim; const [a, b, d, e] = p; for (const v of [a, b, d, a, d, e]) { pos.push(v[0] * BIT, v[1] * BIT, v[2] * BIT); nor.push(...n); col.push(c.r * k, c.g * k, c.b * k); lamp.push(lit) } }
   const nubs = Array.from({ length: 7 }, (_, i) => [Math.cos(i / 6 * 6.2832) * .3, Math.sin(i / 6 * 6.2832) * .3])
-  for (const [x, y, z] of list) { const key = x + ',' + y + ',' + z; if (used.has(key)) continue; const color = cubes.get(key), along = y & 1 ? 0 : 2; let n = 1; const want = (x * 7 + y * 3 + z * 5 & 3) + 1; while (n < want) { const k = along ? `${x},${y},${z + n}` : `${x + n},${y},${z}`; if (cubes.get(k) !== color || used.has(k)) break; n++ } for (let i = 0; i < n; i++) used.add(along ? `${x},${y},${z + i}` : `${x + i},${y},${z}`)
+  for (const [x, y, z] of list) { const key = x + ',' + y + ',' + z; if (used.has(key)) continue; const color = cubes.get(key); lit = +(color === PANE); const along = y & 1 ? 0 : 2; let n = 1; const want = (x * 7 + y * 3 + z * 5 & 3) + 1; while (n < want) { const k = along ? `${x},${y},${z + n}` : `${x + n},${y},${z}`; if (cubes.get(k) !== color || used.has(k)) break; n++ } for (let i = 0; i < n; i++) used.add(along ? `${x},${y},${z + i}` : `${x + i},${y},${z}`)
     const g = .02, X = along ? 1 : n, Z = along ? n : 1, x0 = x - .5 + g, x1 = x - .5 + X - g, y0 = y + g, y1 = y + 1 - g, z0 = z - .5 + g, z1 = z - .5 + Z - g, open = f => { for (let i = 0; i < n; i++) if (!has(...f(along ? x : x + i, along ? z + i : z))) return true; return false }; c.setHex(color).multiplyScalar(.94 + ((x * 31 + y * 17 + z * 13) & 7) * .014); let shown = false
     if (open((a, b) => [a, y + 1, b])) { shown = true; shut(i => along ? [x, y + 1, z + i] : [x + i, y + 1, z], n); quad([[x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]], [0, 1, 0], .9); for (let i = 0; i < n; i++) { const a = along ? x : x + i, b = along ? z + i : z; if (has(a, y + 1, b)) continue; const h = y1 + .2; for (let k = 0; k < 6; k++) { const [p, q] = nubs[k], [r, s] = nubs[k + 1]; quad([[a + p, y1, b + q], [a + p, h, b + q], [a + r, h, b + s], [a + r, y1, b + s]], [(p + r) * 1.7, 0, (q + s) * 1.7], .94) } for (const [i0, i1, i2, i3] of [[0, 3, 2, 1], [0, 5, 4, 3]]) quad([i0, i1, i2, i3].map(k => [a + nubs[k][0], h, b + nubs[k][1]]), [0, 1, 0], 1.08) } }
     if (y > 0 && open((a, b) => [a, y - 1, b])) { shown = true; dim = .8; quad([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0], .9) }
     for (const s of [-1, 1]) { if (open((a, b) => along ? [a + s, y, b] : [a, y, b + s])) { shown = true; shut(i => along ? [x + s, y, z + i] : [x + i, y, z + s], n); dim *= y ? 1 : .8; if (along) quad(s > 0 ? [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]] : [[x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [x0, y0, z0]], [s, 0, 0], .97); else quad(s > 0 ? [[x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [x0, y0, z1]] : [[x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0]], [0, 0, s], .97) }
       if (along ? !has(x, y, s > 0 ? z + n : z - 1) : !has(s > 0 ? x + n : x - 1, y, z)) { shown = true; shut(() => along ? [x, y, s > 0 ? z + n : z - 1] : [s > 0 ? x + n : x - 1, y, z], 1); dim *= y ? 1 : .8; if (along) quad(s > 0 ? [[x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [x0, y0, z1]] : [[x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0]], [0, 0, s], .97); else quad(s > 0 ? [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]] : [[x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [x0, y0, z0]], [s, 0, 0], .97) } }
     if (shown) for (let i = 0; i < n; i++) bricks.push([(along ? x : x + i) * BIT, (y + .5) * BIT, (along ? z + i : z) * BIT, color]) }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); return { geo: g, bricks }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('lamp', new T.Float32BufferAttribute(lamp, 1)); return { geo: g, bricks }
 }
 
 // Rare things are real: metal, print and glass from a world where people are giants
