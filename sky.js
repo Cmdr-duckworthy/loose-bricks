@@ -74,25 +74,46 @@ export function setSky(dt, { up, out, look, sunDir, sun, fill, scene, eye, R, fl
   sun.color.set(c0).lerp(mixed.set(c1), k).lerp(mixed.set(0xfff6e6), out); sun.intensity = lerp(lerp(i0, i1, k), 3.6, out); fill.color.set(h0).lerp(mixed.set(h1), k).lerp(mixed.set(0xbcdcff), out); fill.groundColor.set(g0).lerp(mixed.set(g1), k); fill.intensity = lerp(lerp(j0, j1, k), 2, out) * .68; scene.environmentIntensity = .42 * (1 - dark * .6)
 }
 
-// The picture is drawn aside first, so the low sun can throw rays past whatever stands in front of it
-export function painter(renderer, samples) {
-  const size = new T.Vector2(), target = new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType, samples, resolveDepthBuffer: false }), shaft = { value: new T.Vector3() }, page = new T.Scene(), flat = new T.Camera(), at = V()
-  page.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: target.texture }, shaft, shape: { value: 1 } }, vertexShader: 'varying vec2 uv_;void main(){uv_=uv;gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader: `varying vec2 uv_;uniform sampler2D t;uniform vec3 shaft;uniform float shape;
-    float bayer(vec2 f){ivec2 p=ivec2(f);int x=p.x&3,y=p.y&3,q=x^y;return float(((q&1)<<3)|((y&1)<<2)|(q&2)|((y&2)>>1))/16.+.03;}
-    void main(){vec3 c=texture2D(t,uv_).rgb;float b=bayer(gl_FragCoord.xy);
-      if(shaft.z>.002){vec2 s=(uv_-shaft.xy)*vec2(shape,1.);float l=length(s),open=0.;if(l<.9){for(int i=0;i<8;i++){float r=min(l,.045*(float(i)+b)+.02);open+=smoothstep(.35,.85,dot(texture2D(t,shaft.xy+s/max(l,.001)*r/vec2(shape,1.)).rgb,vec3(.3,.6,.1)));}c+=vec3(1.,.6,.28)*shaft.z*open/8.*(1.-l/.9)*smoothstep(.02,.2,l);}}
-      vec2 e=uv_-.5;c*=1.-dot(e,e)*.35;gl_FragColor=vec4(c,1.);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-      gl_FragColor.rgb+=(b-.5)*.012;}` }))); page.children[0].frustumCulled = false
+// The picture is drawn aside first, small, then given Pixel Jet's pixels, brick colours only and a dark line round what stands in front. The low sun throws rays past it
+// The palette: every brick colour in six steps, violet in the shade and warm in the light, then Pixel Jet's own skies
+const ink = new T.Color(), RAMP = [0xff5a1f, 0xffc42e, 0x12a08c, 0x1f6fd0, 0x1b7fd6, 0xe23b2e, 0x5fb548, 0x46a83c, 0x2e7f35, 0xe9c469, 0xf2f4f5, 0x4a5560, 0x7a4a26, 0x8d97a3, 0x9fe3f2, 0xf08a24], SHADE = new T.Color(0x241a4a), GLOW = new T.Color(0xfff3cf), COOL = new T.Color(0xd4efff)
+const SKIES = 'f9f4f3 dbd2d0 e9c49b cfada1 6e9eab d18f67 a1c0c6 b39ca5 4d7792 686077 4c495d 4a3b53 375982 713649 3f3958 32496e 333045 242133 1d1a2c f3e4cf f5d6a1 cbd5db eecd9a e6c8b2 d7b5ad 9eb6bc c19da5 a089a4 7197a5 9380a1 507392 55597a 425f85 34507a 3b436d 273663 202f5b 181d39 fcc566 f6d08c dc9058 ffe9a0 fffdf5 c5cad6 3f9be8 6cb4ea 98cdf0 c4e4f6 2f7fcb 5aa6e6 84bfec aed6f2 dcebf2'
+const lut = (() => { const list = SKIES.split(' ').map(h => parseInt(h, 16)).flatMap(h => [h >> 16, h >> 8 & 255, h & 255])
+  for (const h of RAMP) for (const k of [-.72, -.48, -.24, 0, .25, .5]) { ink.setHex(h).lerp(k < 0 ? SHADE : ink.b > ink.r * 1.5 ? COOL : GLOW, Math.abs(k)); const n = ink.getHex(); list.push(n >> 16, n >> 8 & 255, n & 255) }
+  const N = 40, px = new Uint8Array(N ** 3 * 4), k = 255 / (N - 1); for (let z = 0, n = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, n += 4) { let best = 1e9, o = 0; for (let i = 0; i < list.length; i += 3) { const r = x * k - list[i], g = y * k - list[i + 1], u = z * k - list[i + 2], m = r * r + 1.6 * g * g + .8 * u * u; if (m < best) { best = m; o = i } } px[n] = list[o]; px[n + 1] = list[o + 1]; px[n + 2] = list[o + 2]; px[n + 3] = 255 }
+  const t = new T.Data3DTexture(px, N, N, N); t.needsUpdate = true; return t })()
+export function painter(renderer) {
+  const target = new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthTexture: new T.DepthTexture(8, 8) }), tile = { value: 0 }, shape = { value: 1 }, shaft = { value: new T.Vector3() }, page = new T.Scene(), flat = new T.Camera(), at = V()
+  page.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: target.texture }, z: { value: target.depthTexture }, lut: { value: lut }, tile, shaft, shape }, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader: `precision highp sampler3D;uniform sampler2D t,z;uniform sampler3D lut;uniform float tile,shape;uniform vec3 shaft;
+  float bayer(vec2 f){ivec2 p=ivec2(f);int x=p.x&3,y=p.y&3,q=x^y;return float(((q&1)<<3)|((y&1)<<2)|(q&2)|((y&2)>>1))/16.+.03;}
+  ivec2 in_(ivec2 p){return clamp(p,ivec2(0),textureSize(t,0)-1);}
+  float far(ivec2 p){return .3*9000./(9000.-texelFetch(z,in_(p),0).r*(9000.-.3));}
+  float jet(ivec2 p){return step(texelFetch(t,in_(p),0).a,.9);} // machines write alpha .5
+  void main(){
+    ivec2 p=ivec2(gl_FragCoord.xy);vec2 cell=gl_FragCoord.xy;vec3 c;float line=1.;
+    if(tile>0.){cell=floor(gl_FragCoord.xy/tile);p=ivec2(cell)*3;c=vec3(0.);for(int i=0;i<9;i++)c+=min(texelFetch(t,in_(p+ivec2(i%3,i/3)),0).rgb,2.)/9.;}
+    else{c=texelFetch(t,p,0).rgb;float d=far(p),n=min(min(far(p+ivec2(1,0)),far(p-ivec2(1,0))),min(far(p+ivec2(0,1)),far(p-ivec2(0,1))));
+      line=1.-.45*smoothstep(.12,.3,(d-n)/n)*(1.-smoothstep(30.,80.,n));
+      if(jet(p)<.5&&jet(p+ivec2(1,0))+jet(p-ivec2(1,0))+jet(p+ivec2(0,1))+jet(p-ivec2(0,1))>0.)line=.12;}
+    c*=line;
+    if(shaft.z>.002){vec2 uv=(vec2(p)+.5)/vec2(textureSize(t,0)),s=(uv-shaft.xy)*vec2(shape,1.);float l=length(s),open=0.,b=bayer(cell);if(l<.9){for(int i=0;i<8;i++){float r=min(l,.045*(float(i)+b)+.02);open+=smoothstep(.35,.85,dot(texture2D(t,shaft.xy+s/max(l,.001)*r/vec2(shape,1.)).rgb,vec3(.3,.6,.1)));}c+=vec3(1.,.6,.28)*shaft.z*open/8.*(1.-l/.9)*smoothstep(.02,.2,l);}}
+    gl_FragColor=vec4(c,1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    c=gl_FragColor.rgb+(bayer(cell)-.5)*(tile>0.?.02:.045);c=texelFetch(lut,ivec3(clamp(c,0.,1.)*39.+.5),0).rgb;
+    if(tile>0.){vec2 f=fract(gl_FragCoord.xy/tile)-.5;float l=length(f),e=1.5/tile;c*=1.+.13*smoothstep(.31+e,.31,l)-.3*smoothstep(.31-e,.33,l)*smoothstep(.47,.36,l)*step(.05,dot(f,vec2(.7,-.7)))+.2*smoothstep(.31-e,.31,l)*smoothstep(.33+e,.33,l)*step(.1,dot(f,vec2(-.7,.7)));c*=1.-.35*step(.5-1./tile,max(abs(f.x),abs(f.y)));}
+    gl_FragColor=vec4(c,1.);
+  }` }))); page.children[0].frustumCulled = false
   const draw = (scene, camera) => {
-    renderer.getDrawingBufferSize(size); if (target.width !== size.x || target.height !== size.y) target.setSize(size.x, size.y); page.children[0].material.uniforms.shape.value = size.x / size.y
     at.fromArray(now, 30).multiplyScalar(1000).add(camera.position); const ahead = v.fromArray(now, 30).dot(camera.getWorldDirection(low)); at.project(camera)
     shaft.value.set(at.x * .5 + .5, at.y * .5 + .5, ahead > 0 ? .3 * (1 - now[39]) * (1 - now[40]) * (1 - smoothstep(Math.max(Math.abs(at.x), Math.abs(at.y)), 1, 1.5)) : 0)
     renderer.setRenderTarget(target); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(page, flat)
   }
-  draw.samples = n => { if (target.samples !== n) { target.samples = n; target.dispose() } }
+  draw.fit = (w, h, studs) => { // Pixel Jet's size: 360 lines at least, or 360 across on an upright phone. With studs, every three by three pixels become one stud
+    const k = h > w ? w / 360 : Math.min(w, h * 16 / 9) / 640, W = Math.round(w / k), H = Math.round(h / k), n = Math.ceil(W / 3), m = Math.ceil(H / 3); shape.value = w / h; tile.value = studs ? 8 : 0
+    studs ? target.setSize(n * 3, m * 3) : target.setSize(W, H); studs ? renderer.setSize(n * 8, m * 8, false) : renderer.setSize(W, H, false)
+  }
   draw.warm = (scene, camera) => { renderer.setRenderTarget(target); renderer.compile(scene, camera); renderer.setRenderTarget(null) } // build every shader before it is needed, so the first splash or shot does not stutter
   return draw
 }

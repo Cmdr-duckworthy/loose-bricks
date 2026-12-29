@@ -11,6 +11,8 @@ plastic.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#inclu
   #include <opaque_fragment>`) } // lamp: a window, lit after dark. Shapes without one read 0
 export const tinted = new T.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: 0, envMapIntensity: .42 }) // for instances, coloured one by one
 
+export const hull = plastic.clone(); hull.onBeforeCompile = s => { plastic.onBeforeCompile(s); s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a=.5;') }; hull.customProgramCacheKey = () => 'hull' // machines and planes: the .5 tells painter() in sky.js to draw a dark line round them
+
 const tint = (g, c) => {
   g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); c = new T.Color(c)
   const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3)
@@ -57,11 +59,10 @@ const lid = (r, h, x, y, z, n) => { const g = new T.CylinderGeometry(r, r, h, n,
   const o = new T.BufferGeometry(); for (const k of ['position', 'normal']) { const s = g.attributes[k], a = new Float32Array(keep.length * 3); keep.forEach((i, j) => a.set([s.getX(i), s.getY(i), s.getZ(i)], j * 3)); o.setAttribute(k, new T.BufferAttribute(a, 3)) } return o.translate(x, y, z) }
 const block = (w, h, d, y = 0, open) => { let g = new T.BoxGeometry(w, h, d); if (open) g.setIndex([...g.index.array].filter((_, i) => i < 18 || i > 23)); g = g.toNonIndexed(); g.deleteAttribute('uv'); return g.translate(0, y, 0) }
 const shade = list => { list.forEach((g, n) => { const p = g.attributes.position, m = g.attributes.normal, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) a.fill(n ? m.getY(i) > .5 ? 1.08 : .92 : m.getY(i) > .5 ? .86 : .96, i * 3, i * 3 + 3); g.setAttribute('color', new T.BufferAttribute(a, 3)) }); return mergeVertices(mergeGeometries(list)) } // corners are shared, so each is worked out once. Flat tops sit a little darker than their studs
-const four = f => [-1, 1].flatMap(x => [-1, 1].map(z => f(x, z)))
 export const brick1 = shade([block(.985, .985, .985), lid(.3, .2, 0, .59, 0, 8)])
 export const DEEP = 2 // a column of ground: unit footprint, its top at 0, this deep
-export const column = shade([block(.98, 1, .98, -.5, true), ...four((x, z) => lid(.15, .075 / DEEP, x * .25, .0375 / DEEP, z * .25, 7))])
-export const columnFar = shade([block(1, 1, 1, -.5, true)]), cloudBrick = shade([block(.985, .985, .985)])
+export const column = shade([block(1, 1, 1, -.5, true), lid(.3, .16 / DEEP, 0, .08 / DEEP, 0, 8)]) // one big stud, and no gaps: in big pixels small studs are lost and gaps sparkle
+export const columnFar = shade([block(1, 1, 1, -.5, true)]), cloudBrick = shade([block(1, 1, 1)])
 // Far off, studs are only painted on: n studs along each side of a tile, and joints between smaller bricks when it stands for several
 export const painted = (n, joints) => { const m = tinted.clone(); m.onBeforeCompile = s => {
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL,vF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL=position+vec3(.5,0.,.5);vF=normal;')
@@ -75,7 +76,7 @@ export const painted = (n, joints) => { const m = tinted.clone(); m.onBeforeComp
 export const SEA = { t: { value: 0 }, foam: { value: new T.Color() }, glow: { value: 0 } }
 const wavy = m => { const was = m.onBeforeCompile, key = m.customProgramCacheKey(); m.transparent = true; m.onBeforeCompile = s => { was(s); Object.assign(s.uniforms, SEA)
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float t;varying float vH;varying vec3 vG;').replace('#include <begin_vertex>', `#include <begin_vertex>
-  {vec3 c=instanceMatrix[3].xyz;float r=length(c);c*=${RADIUS}./r;float s=.1*sin(dot(c,vec3(.31,.17,.23))+t*1.3)+.07*sin(dot(c,vec3(-.19,.37,.29))+t*1.9)+.035*sin(dot(c,vec3(.9,-.7,.6))+t*2.7);transformed.y+=s/${DEEP}.;vH=s+r-${RADIUS}.;vG=vec3((position.xz+.5)*2.,normal.y>.5?fract(sin(dot(floor(c*3.),vec3(12.99,78.23,37.72)))*4375.85):-1.);}`)
+  {vec3 c=instanceMatrix[3].xyz;float r=length(c);c*=${RADIUS}./r;float s=.1*sin(dot(c,vec3(.31,.17,.23))+t*1.3)+.07*sin(dot(c,vec3(-.19,.37,.29))+t*1.9)+.035*sin(dot(c,vec3(.9,-.7,.6))+t*2.7);transformed.y+=s/${DEEP}.;vH=s+r-${RADIUS}.;vG=vec3(position.xz+.5,normal.y>.5?fract(sin(dot(floor(c*3.),vec3(12.99,78.23,37.72)))*4375.85):-1.);}`)
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 foam;uniform float glow,t;varying float vH;varying vec3 vG;').replace('#include <opaque_fragment>', `outgoingLight+=diffuseColor.rgb*glow;float edge=pow(1.-saturate(dot(normal,normalize(vViewPosition))),4.);diffuseColor.a=min(1.,diffuseColor.a+edge*.3);
   {float fogD_=length(vFogP);vec3 d=vFogP/fogD_,n=transpose(mat3(viewMatrix))*normal,r=reflect(d,n);r+=sky[12]*max(0.,.05-dot(r,sky[12]));
     outgoingLight=mix(outgoingLight,skyCol(normalize(r)),(1.-glow)*.65*pow(1.-saturate(-dot(d,n)),3.)); // the sky lies on the water
@@ -84,7 +85,7 @@ const wavy = m => { const was = m.onBeforeCompile, key = m.customProgramCacheKey
       float on=step(.994-.34*path*smoothstep(3.,28.,fogD_),tw)*max(top,smoothstep(.2,.6,fwidth(vG.x)));outgoingLight+=on*mix(pow(sky[7],vec3(2.2)),vec3(1.,.86,.55),path*(1.-moon))*(.5+1.3*path);diffuseColor.a=max(diffuseColor.a,on);}}
   #include <opaque_fragment>`).replace('#include <color_fragment>', `#include <color_fragment>
   {float k=smoothstep(.14,.5,vH);diffuseColor.rgb=mix(diffuseColor.rgb*(1.+.9*clamp(vH,-.3,.2)),foam,k*.8);diffuseColor.a=min(1.,diffuseColor.a+k*.3);}`) }; m.customProgramCacheKey = () => 'sea' + key; return m }
-export const RADIUS = 100, water = wavy(new T.MeshStandardMaterial({ vertexColors: true, roughness: .14, envMapIntensity: .7 })), waterFar = wavy(painted(2))
+export const RADIUS = 100, water = wavy(new T.MeshStandardMaterial({ vertexColors: true, roughness: .14, envMapIntensity: .7 })), waterFar = wavy(painted(1))
 // Things that stand about are worked out as little cubes, laid as long bricks with staggered joints, and only the sides you can see are kept
 export const BIT = .36, PANE = 0x9fe3f2
 const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]

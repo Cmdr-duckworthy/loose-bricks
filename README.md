@@ -14,6 +14,10 @@ A day lasts twelve minutes, from golden hour through sunset and a starry night b
 
 Parts that get shot off are gone. Rebuild with loose bricks in a fight, or open the builder when it is quiet.
 
+Every planet has a runway. Take a jet or a propeller plane from the Fly button: near the runway you take off from it, anywhere else you start in the air. Land, or press Drive to drop back in your own machine.
+
+The Look button on the title and in Help switches between Pixel and Studs, where every dot of the picture is a stud.
+
 ## Controls
 
 | | Touch | Keyboard |
@@ -25,6 +29,13 @@ Parts that get shot off are gone. Rebuild with loose bricks in a fight, or open 
 | Launch, land | Orange button | E |
 | Build | Build button | B |
 | Star map | Star map button | M |
+| Get in a plane, or out | Fly button | V, then B |
+| Fly | Point with the left thumb | W S pitch, A D roll, arrows left and right turn the nose |
+| Throttle | Slide the bar | E Q |
+| Guns, missile | Fire, Missile | Space or click, F |
+| Barrel roll | Double tap the stick | Double tap A or D |
+| Other plane, cockpit, back to the runway | Plane button | N, C, R |
+| Look | Look button | L |
 
 ## Running it yourself
 
@@ -35,8 +46,10 @@ There is no build step. Serve the folder and open it:
 - `game.js`: driving, fighting, flying, building and the screen
 - `planet.js`: planets, seas, scenery and clouds
 - `bricks.js`: every part and the rare items
-- `sky.js`: the hours of the day, far air and sun rays, brought over from Pixel Jet
+- `sky.js`: the hours of the day, far air, sun rays and big pixels, brought over from Pixel Jet
 - `sound.js`: sound effects
+- `flight.js`: Pixel Jet's flight model and thumb steering
+- `planes.js`: the two planes, brick by brick
 
 If pictures come late, the game steps its detail down by itself (`LEVELS` in `game.js`), the way Pixel Jet does. To try a step, type `LB.setDetail(3)` in the browser's console. 0 is the finest.
 
