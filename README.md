@@ -1,1 +1,40 @@
-# loose-bricks
+# Loose Bricks
+
+A brick space game for the browser. Build a machine, lose bits of it, and fly what is left to another planet.
+
+Play it at https://cmdr-duckworthy.github.io/loose-bricks/
+
+## How it goes
+
+You start on Tansy, a small round planet made of bricks. To leave, you need two things: the Space Seal, a real tube of glue lying about somewhere, and the rocket on the back of a walking boss called Stompwell. Break half its legs, shoot the rocket off, and it bolts onto your machine.
+
+After that you can fly to Cinder, find an AA battery, take a hyperdrive and jump to other stars. Those are made up as you go.
+
+Parts that get shot off are gone. Rebuild with loose bricks in a fight, or open the builder when it is quiet.
+
+## Controls
+
+| | Touch | Keyboard |
+| --- | --- | --- |
+| Drive, or steer in space | Left side of the screen | W A S D |
+| Look | Drag | Drag the mouse |
+| Fire | Fire button | Click or F |
+| Jump jets, or boost in space | Jets button | Space |
+| Launch, land | Orange button | E |
+| Build | Build button | B |
+| Star map | Star map button | M |
+
+## Running it yourself
+
+There is no build step. Serve the folder and open it:
+
+    python3 -m http.server
+
+- `game.js`: driving, fighting, flying, building and the screen
+- `planet.js`: planets, scenery and clouds
+- `bricks.js`: every part and the rare items
+- `sound.js`: sound effects
+
+The game is saved in your browser. It uses [three.js](https://threejs.org) (MIT licence), loaded from jsDelivr.
+
+Not made or endorsed by any toy company.
