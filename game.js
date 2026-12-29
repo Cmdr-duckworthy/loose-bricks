@@ -2,7 +2,7 @@
 import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { PARTS, partGeo, beamGeo, footGeo, plastic, tinted, brick1, RARE } from './bricks.js'
-import { Planet, R, rng, PALS } from './planet.js'
+import { Planet, R, rng, PALS, detail } from './planet.js'
 import { heaven, setSky, painter, clock as hours } from './sky.js'
 import * as sfx from './sound.js'
 
@@ -15,33 +15,38 @@ const stand = (fwd, up, o) => { const x = V().crossVectors(fwd, up).normalize(),
 const touch = matchMedia('(pointer:coarse)').matches; document.body.classList.toggle('touch', touch)
 const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); document.body.prepend(renderer.domElement); const view = renderer.domElement
 renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap
+renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id) // nearest first, so what is hidden is never painted
+renderer.debug.checkShaderErrors = location.hostname === 'localhost' // asking makes the browser wait for every shader
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .3, 9000); scene.add(camera)
 scene.environment = new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .03).texture; scene.environmentIntensity = .42; scene.fog = new T.Fog(0xffffff, 60, 400) // three.js ignores a material's own envMapIntensity here. At full strength the room light washes every shadow out
 const sun = new T.DirectionalLight(0xffe9c8, 3.3), fill = new T.HemisphereLight(0xbcdcff, 0x9a8f80, 1.4), sunDir = V(.5, .75, .35).normalize(); sun.castShadow = true; sun.shadow.mapSize.setScalar(touch ? 1024 : 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .05
 Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 10, far: 190 }); scene.add(sun, sun.target, fill)
 scene.add(heaven)
-const picture = painter(renderer, touch ? 2 : 4); let ratio = Math.min(devicePixelRatio, touch ? 1.75 : 2)
-const fit = () => { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 70 : 56; camera.updateProjectionMatrix() }; addEventListener('resize', fit); fit()
+const picture = painter(renderer, touch ? 2 : 4)
+// Pixel Jet's steps of detail. Each: sharpness, shadow map, smoothing of edges, reach of real studs. From 1 on shadows are drawn every other picture
+const sharp = Math.min(devicePixelRatio, touch ? 1.75 : 2), LEVELS = [[1, 2048, 4, 19], [1, 1024, 2, 17], [.8, 1024, 2, 13], [.6, 1024, 0, 10]]; let level = 0, ratio = sharp
+function setDetail(n) { level = n; const [k, map, smooth, fine] = LEVELS[n]; ratio = sharp * k; detail.fine = fine; picture.samples(smooth); if (sun.shadow.mapSize.x !== map) { sun.shadow.mapSize.setScalar(map); sun.shadow.map?.dispose(); sun.shadow.map = null } sun.shadow.needsUpdate = true; fit() }
+const fit = () => { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 70 : 56; camera.updateProjectionMatrix() }; addEventListener('resize', fit); setDetail(touch ? 1 : 0); sun.shadow.autoUpdate = false
 
 // ---------------------------------------------------------------- loose things
 const POOL = 900, bits = new T.InstancedMesh(brick1, tinted, POOL), bit = Array.from({ length: POOL }, () => ({ on: 0, p: V(), v: V(), q: new T.Quaternion(), w: V(), s: 1, still: false, prize: false })); let nextBit = 0, got = 0
 bits.castShadow = true; bits.frustumCulled = false; for (let i = 0; i < POOL; i++) { bits.setMatrixAt(i, ZERO); bits.setColorAt(i, tone) } scene.add(bits)
 function spill(p, color, vel, s = .36, prize = true) { const i = nextBit++ % POOL, o = bit[i]; Object.assign(o, { on: prize ? 45 : 5, still: false, s, prize }); o.p.copy(p); o.v.copy(vel); o.w.set(rand(9, -9), rand(9, -9), rand(9, -9)); o.q.random(); bits.setColorAt(i, tone.setHex(color)); bits.instanceColor.needsUpdate = true }
 const burst = (from, k, up = 5) => V().randomDirection().multiplyScalar(k * rand(1, .4)).addScaledVector(a.copy(from).normalize(), up)
-function stepBits(dt) {
-  for (let i = 0; i < POOL; i++) { const o = bit[i]; if (!o.on) continue; if ((o.on -= dt) <= 0) { o.on = 0; bits.setMatrixAt(i, ZERO); continue }
+function stepBits(dt) { let top = 0
+  for (let i = 0; i < POOL; i++) { const o = bit[i]; if (!o.on) continue; top = i + 1; if ((o.on -= dt) <= 0) { o.on = 0; bits.setMatrixAt(i, ZERO); continue }
     const near = o.prize && me.alive && mode === 'drive' ? o.p.distanceTo(me.pos) : 99
     if (near < 10 && o.on < 44) { o.v.copy(me.pos).sub(o.p).normalize().multiplyScalar(30); o.p.addScaledVector(o.v, dt); if (near < 1.8) { o.on = 0; bits.setMatrixAt(i, ZERO); got += .34; if (got >= 1) { got--; save.bricks++ } sfx.click(rand(1.4, .9)); continue } } // only bricks in the air are worked out: once down they are frozen
     else if (!o.still) { const l = o.p.length(); a.copy(o.p).divideScalar(l); if (l < R + 150) o.v.addScaledVector(a, -24 * dt); o.p.addScaledVector(o.v, dt); q1.setFromEuler(new T.Euler(o.w.x * dt, o.w.y * dt, o.w.z * dt)); o.q.premultiply(q1); if (float(o.p, o.v, o.s * .7, dt)) { o.w.multiplyScalar(Math.exp(-dt * 2)); if (!o.prize && o.v.dot(a) < 1) o.on = Math.min(o.on, .3) }
       const g = l < R + 14 ? here.ground(a) + o.s * .5 : 0; if (l < g) { o.p.copy(a).multiplyScalar(g); const n = o.v.dot(a); o.v.addScaledVector(a, -n * 1.35).multiplyScalar(.62); o.w.multiplyScalar(.6); if (Math.abs(n) < 2.4) { o.still = true; o.q.setFromUnitVectors(Y, a).multiply(q1.setFromAxisAngle(Y, i)) } } }
     else if (o.on > .5) continue
     bits.setMatrixAt(i, m4.compose(o.p, o.q, b.setScalar(o.s * Math.min(1, o.on * 3)))) }
-  bits.instanceMatrix.needsUpdate = true
+  bits.visible = top > 0; bits.count = top; if (top) bits.instanceMatrix.needsUpdate = true; else nextBit = 0 // none about: nothing to send or draw
 }
 const FX = 420, puffs = new T.InstancedMesh(new T.CylinderGeometry(.5, .5, .5, 8), new T.MeshBasicMaterial({ toneMapped: false }), FX), puff = Array.from({ length: FX }, () => ({ t: 0, l: 1, p: V(), v: V(), s: 1 })); let nextPuff = 0; puffs.frustumCulled = false; for (let i = 0; i < FX; i++) { puffs.setMatrixAt(i, ZERO); puffs.setColorAt(i, tone) } scene.add(puffs)
 const spark = (p, v, color, s = .4, life = .5) => { const i = nextPuff++ % FX, o = puff[i]; o.t = o.l = life; o.s = s; o.p.copy(p); o.v.copy(v); puffs.setColorAt(i, tone.setHex(color)); puffs.instanceColor.needsUpdate = true }
 const FIRES = [0xfff3b0, 0xffc42e, 0xff8a1f, 0xff5a1f], fire = () => FIRES[Math.random() * 4 | 0], pop = (p, n, k, s = .4) => { for (let i = 0; i < n; i++) spark(p, V().randomDirection().multiplyScalar(rand(k, k * .3)), fire(), rand(s * 1.4, s * .6), rand(.55, .2)) }
-const stepPuffs = dt => { for (let i = 0; i < FX; i++) { const o = puff[i]; if (!o.t) continue; o.t = Math.max(0, o.t - dt); o.p.addScaledVector(o.v, dt); puffs.setMatrixAt(i, o.t ? m4.compose(o.p, q1.setFromUnitVectors(Y, a.copy(o.p).normalize()), b.setScalar(o.s * o.t / o.l)) : ZERO) } puffs.instanceMatrix.needsUpdate = true }
+const stepPuffs = dt => { let top = 0; for (let i = 0; i < FX; i++) { const o = puff[i]; if (!o.t) continue; top = i + 1; o.t = Math.max(0, o.t - dt); o.p.addScaledVector(o.v, dt); puffs.setMatrixAt(i, o.t ? m4.compose(o.p, q1.setFromUnitVectors(Y, a.copy(o.p).normalize()), b.setScalar(o.s * o.t / o.l)) : ZERO) } puffs.visible = top > 0; puffs.count = top; if (top) puffs.instanceMatrix.needsUpdate = true; else nextPuff = 0 }
 function float(p, v, r, dt) { // buoyancy for anything loose. The slope of the water carries it along
   const l = p.length(); if (l > R + 3) return false; a.copy(p).divideScalar(l); const w = here.water(a), dip = w - l + r; if (!w || dip < 0) return false
   const n = v.dot(a); if (n < -4) here.poke(p, n * .5, .9); v.addScaledVector(a, 24 * Math.min(2.2, dip / r) * dt).multiplyScalar(Math.exp(-dt * 2.4))
@@ -93,7 +98,7 @@ let sys, planets = [], here = null, rare = null, foes = [], boss = null
 function enter(id) { for (const p of planets) { scene.remove(p.group); p.free() } here = null; save.sys = id; save.far = Math.max(save.far, id); sys = system(id); planets = sys.planets.map((o, i) => { const p = new Planet({ ...o, i }); scene.add(p.group); return p }) }
 const tag = k => `${save.sys}:${here.i}:${k}`
 function arrive(p) { // the planet you are at becomes the middle of everything
-  if (here === p) return; const shift = here ? a.copy(p.at).sub(here.at).clone() : V(); if (here) here.sleep(); here = p; save.on = p.i; for (const o of planets) o.group.position.copy(o.at).sub(p.at)
+  if (here === p) return; const shift = here ? a.copy(p.at).sub(here.at).clone() : V(); if (here) here.sleep(); here = p; save.on = p.i; for (const o of planets) o.place(V().copy(o.at).sub(p.at))
   me.pos.sub(shift); eye.sub(shift); for (const o of bit) o.on = Math.min(o.on, .01); for (const o of chunks) scene.remove(o.mesh); chunks.length = shots.length = 0; for (const f of foes) f.m.gone(); foes = []; if (boss) boss.gone(); boss = null; if (rare) scene.remove(rare.g); rare = null; p.wake()
   if (!save.got[tag('rare')]) { const g = RARE[p.rare].make(); g.traverse(o => { for (const m of [o.material || []].flat()) m.envMap = scene.environment }); // real metal keeps the full room to mirror
     g.scale.setScalar(1.15); g.position.copy(p.spot).multiplyScalar(p.ground(p.spot) + .85); g.quaternion.setFromUnitVectors(Y, p.spot).multiply(q1.setFromEuler(new T.Euler(.12, 2.2, .1))); scene.add(g); const beam = new T.Mesh(new T.CylinderGeometry(.5, 1.4, 70, 16, 1, true).translate(0, 35, 0), new T.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: .2, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false })); beam.quaternion.copy(q1.setFromEuler(new T.Euler(.12, 2.2, .1)).invert()); g.add(beam); rare = { g, beam, kind: p.rare } }
@@ -289,7 +294,7 @@ function watch(dt) {
 }
 
 // ---------------------------------------------------------------- words on the screen
-const tags = {}; function mark(id, p, text, col) { let o = tags[id]; if (!o) { o = tags[id] = document.createElement('div'); o.className = 'mark'; $('marks').append(o) } o.seen = true; const w = innerWidth, h = innerHeight; b.copy(p).project(camera); let x = (b.x + 1) / 2 * w, y = (1 - b.y) / 2 * h; const back = b.z > 1; if (back) { x = w - x; y = h } x = clamp(x, 44, w - 44); y = clamp(y, 130, h - (touch ? 230 : 90)); if (back) y = h - (touch ? 230 : 90); o.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; if (o.textContent !== text) o.textContent = text; o.style.setProperty('--c', col) }
+const tags = {}; function mark(id, p, text, col) { let o = tags[id]; if (!o) { o = tags[id] = document.createElement('div'); o.className = 'mark'; $('marks').append(o) } o.seen = true; const w = innerWidth, h = innerHeight; b.copy(p).project(camera); let x = (b.x + 1) / 2 * w, y = (1 - b.y) / 2 * h; const back = b.z > 1; if (back) { x = w - x; y = h } x = clamp(x, 44, w - 44); y = clamp(y, 130, h - (touch ? 230 : 90)); if (back) y = h - (touch ? 230 : 90); o.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; if (o.textContent !== text) o.textContent = text; if (o.col !== col) o.style.setProperty('--c', o.col = col) }
 const over = p => { up.copy(me.pos).normalize(); if (up.angleTo(p) < .5) return a.copy(p).addScaledVector(b.copy(p).normalize(), 9); c.copy(p); flatten(c, up); return a.copy(me.pos).addScaledVector(c, 40).addScaledVector(up, 4) } // beyond the horizon: which way to go
 let hudT = 0; function words(dt) {
   for (const k in tags) tags[k].seen = false; const m = me.m.s, drive = mode === 'drive'; let goal = '', sub = '', bars = -1, can = ''
@@ -320,7 +325,13 @@ let clock = 0; function step(dt) {
   here.waves(dt); stepShots(dt); stepBits(dt); stepChunks(dt); stepPuffs(dt); stepPrize(dt); here.drift(dt, me.pos, (p, col) => { for (let i = 0; i < 2; i++) spill(p, col, burst(p, 9, 2), .55, false); sfx.click(rand(.9, .6)) })
   if (mode !== 'drive' && mode !== 'space') sfx.engine(0, 0); watch(dt); if (mode === 'drive' && me.alive) { aim(); if (inp.fire) { const k = shoot(me.m, aimAt, true); if (k) { me.f -= k * .5; shake = Math.max(shake, k * .3) } } } if (!$('hud').hidden) words(dt)
 }
-let last = 0, slowT = 0, frames = 0; function loop(t) { requestAnimationFrame(loop); if (LB.manual) return; const dt = Math.min(.05, (t - last) / 1000 || .016); if (t - last > 300) { last = t; return } last = t; if (!$('how').hidden || !$('chart').hidden) return
-  step(dt); picture(scene, camera); slowT += dt; if (++frames === 90) { if (slowT / 90 > .026 && ratio > .8) { ratio = Math.max(.75, ratio * .8); fit() } frames = slowT = 0 } } // slow phone: fewer pixels
-const LB = window.LB = { manual: false, film: false, step, me, look, inp, hand, key, set, act, take, launch, touchdown, course, build, done, tap, say, arrive, enter, bolt, fix, renderer, scene, camera, get mode() { return mode }, get boss() { return boss }, get foes() { return foes }, get here() { return here }, get planets() { return planets }, get rare() { return rare }, get save() { return save }, get ship() { return ship }, get prize() { return prize }, draw: () => picture(scene, camera), hours, PLANS, remake, eye, gaze, sun: sunDir, T, logo } // for tests and filming
-enter(save.sys); me.alive = true; remake(); arrive(planets[save.on] || planets[0]); me.put(here.pad); set('menu'); watch(.016); $('play').textContent = save.began ? 'Carry on' : 'Play'; $('wait').remove(); addEventListener('pagehide', keep); requestAnimationFrame(loop)
+let last = 0, slowN = 0, late = 0, before = 0, odd = false
+function draw() { odd = !odd; if (level < 1 || odd) sun.shadow.needsUpdate = true; picture(scene, camera) }
+function loop(t) { requestAnimationFrame(loop); if (LB.manual) return; if (t - last > 300) { last = t; return } if (t - last < (mode === 'menu' ? 25 : 9.5)) return // no more than about 60 a second on fast screens, 30 on the title
+  const real = (t - last) / 1000, dt = Math.min(.05, real || .016); last = t; if (!$('how').hidden || !$('chart').hidden) return
+  step(dt); draw(); if (mode === 'menu') return
+  // Pictures that stay late step the detail down. If that made no difference the limit is elsewhere (a phone saving power holds 30 a second), so put it back and leave it
+  if (real > .021) { slowN++; late += real } else if (slowN) { late -= late / slowN; slowN-- }
+  if (slowN > 90 && before >= 0) { const each = late / slowN; if (before && each > before * .95) { setDetail(level - 1); before = -1 } else if (level < 3) { before = each; setDetail(level + 1) } slowN = late = 0 } }
+const LB = window.LB = { manual: false, film: false, step, me, look, inp, hand, key, set, act, take, launch, touchdown, course, build, done, tap, say, arrive, enter, bolt, fix, renderer, scene, camera, get mode() { return mode }, get boss() { return boss }, get foes() { return foes }, get here() { return here }, get planets() { return planets }, get rare() { return rare }, get save() { return save }, get ship() { return ship }, get prize() { return prize }, draw: () => draw(), hours, setDetail, get level() { return level }, PLANS, remake, eye, gaze, sun: sunDir, T, logo } // for tests and filming
+enter(save.sys); me.alive = true; remake(); arrive(planets[save.on] || planets[0]); me.put(here.pad); set('menu'); watch(.016); { const c = here.chunks.find(c => !c.near && here.water(c.d)); if (c) here.chunk(c) } picture.warm(scene, camera); $('play').textContent = save.began ? 'Carry on' : 'Play'; $('wait').remove(); addEventListener('pagehide', keep); requestAnimationFrame(loop)

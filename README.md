@@ -38,6 +38,8 @@ There is no build step. Serve the folder and open it:
 - `sky.js`: the hours of the day, far air and sun rays, brought over from Pixel Jet
 - `sound.js`: sound effects
 
+If pictures come late, the game steps its detail down by itself (`LEVELS` in `game.js`), the way Pixel Jet does. To try a step, type `LB.setDetail(3)` in the browser's console. 0 is the finest.
+
 The game is saved in your browser. It uses [three.js](https://threejs.org) (MIT licence), loaded from jsDelivr.
 
 Not made or endorsed by any toy company.
