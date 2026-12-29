@@ -1,10 +1,10 @@
 // Small round planets laid out in bricks, the things that stand on them, and Pixel Jet's clouds rebuilt from bricks.
 import * as T from 'three'
-import { column, columnFar, cloudBrick, tinted, plastic, painted, lay, BIT, DEEP } from './bricks.js'
+import { column, columnFar, cloudBrick, tinted, plastic, painted, lay, BIT, DEEP, SEA, RADIUS, water, waterFar } from './bricks.js'
 
-export const R = 100, STEP = .26, N = 240, ROCK = 40
+export const R = RADIUS, STEP = .26, N = 240, ROCK = 40
 const CH = 15, FINE = 19, SIZE = N / CH, Q = Math.PI / 4, { clamp, smoothstep, lerp } = T.MathUtils
-const V = (x, y, z) => new T.Vector3(x, y, z), v1 = V(), v2 = V(), v3 = V(), from = V(), m4 = new T.Matrix4(), tone = new T.Color()
+const V = (x, y, z) => new T.Vector3(x, y, z), v1 = V(), v2 = V(), v3 = V(), from = V(), m4 = new T.Matrix4(), tone = new T.Color(), hue = new T.Color()
 export const rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
 const hash = (x, y, z, s) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1274126177) ^ Math.imul(s + 1983, 69069); h = Math.imul(h ^ h >>> 13, 1103515245); return ((h ^ h >>> 16) >>> 0) / 4294967296 }
 const vn = (x, y, z, s) => { const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), f = t => t * t * (3 - 2 * t), a = f(x - X), b = f(y - Y), c = f(z - Z), l = (y, z) => lerp(hash(X, y, z, s), hash(X + 1, y, z, s), a); return lerp(lerp(l(Y, Z), l(Y + 1, Z), b), lerp(l(Y, Z + 1), l(Y + 1, Z + 1), b), c) }
@@ -13,6 +13,8 @@ const fbm = (d, k, s, n = 4) => { let a = .5, t = 0, w = 0; for (let i = 0; i < 
 const FACES = [[V(1, 0, 0), V(0, 1, 0)], [V(-1, 0, 0), V(0, 0, 1)], [V(0, 1, 0), V(0, 0, 1)], [V(0, -1, 0), V(1, 0, 0)], [V(0, 0, 1), V(1, 0, 0)], [V(0, 0, -1), V(0, 1, 0)]].map(([n, a]) => ({ n, a, b: V().crossVectors(a, n) }))
 const toDir = (f, u, v, o) => { const { n, a, b } = FACES[f]; return o.copy(n).addScaledVector(a, Math.tan(u * Q)).addScaledVector(b, Math.tan(v * Q)).normalize() }
 const toCell = d => { let f = 0, best = -1; for (let i = 0; i < 6; i++) { const k = d.dot(FACES[i].n); if (k > best) { best = k; f = i } } const { a, b } = FACES[f]; return [f, Math.atan(d.dot(a) / best) / Q, Math.atan(d.dot(b) / best) / Q] }
+const cellAt = d => { const [f, u, v] = toCell(d), k = x => clamp(Math.floor((x + 1) * N / 2), 0, N - 1); return (f * N + k(v)) * N + k(u) }
+const swell = ({ x, y, z }) => { const t = SEA.t.value; return .1 * Math.sin((x * .31 + y * .17 + z * .23) * R + t * 1.3) + .07 * Math.sin((y * .37 - x * .19 + z * .29) * R + t * 1.9) + .035 * Math.sin((x * .9 - y * .7 + z * .6) * R + t * 2.7) } // the same sum as in bricks.js
 function cellMatrix(f, i, j, n, r, deep, o) { // one tile of the sphere: its edges are the brick's own, so the bricks meet all the way round
   const e = 1 / n, u = (i + .5) * 2 * e - 1, v = (j + .5) * 2 * e - 1
   v1.copy(toDir(f, u + e, v, v2)).sub(toDir(f, u - e, v, v3)).multiplyScalar(r); const x = v1.clone(); v1.copy(toDir(f, u, v + e, v2)).sub(toDir(f, u, v - e, v3)).multiplyScalar(r); const z = v1; toDir(f, u, v, v2)
@@ -21,7 +23,7 @@ function cellMatrix(f, i, j, n, r, deep, o) { // one tile of the sphere: its edg
 
 export const PALS = {
   green: { sky: 0x3f9be8, haze: 0xcfeaf6, cloud: 0xffffff, sea: [0x1673c9, 0x1b7fd6], shore: [0xf0cf7a, 0xe9c469], low: [0x46a83c, 0x55b848, 0x3c9a35], high: [0x2e7f35, 0x398c3d], peak: [0xf4f6f7, 0xe4eaee], props: ['tree', 'tree', 'pine', 'rock', 'house'], leaf: [0x2f8f3a, 0x67b83f, 0xf08a24] },
-  ember: { sky: 0xd9682e, haze: 0xffd3a0, cloud: 0x6a5f5c, sea: [0xff7a12, 0xffa01f], shore: [0x3a3536, 0x443e3f], low: [0xa8412a, 0xb84c2f, 0x99391f], high: [0x6f2f27, 0x7d372c], peak: [0x2b2a2d, 0x363438], props: ['spire', 'rock', 'cactus', 'rock', 'house'], leaf: [0xffb02e, 0xe3532a] },
+  ember: { sky: 0xd9682e, haze: 0xffd3a0, cloud: 0x6a5f5c, foam: 0xffe07a, sea: [0xff7a12, 0xffa01f], shore: [0x3a3536, 0x443e3f], low: [0xa8412a, 0xb84c2f, 0x99391f], high: [0x6f2f27, 0x7d372c], peak: [0x2b2a2d, 0x363438], props: ['spire', 'rock', 'cactus', 'rock', 'house'], leaf: [0xffb02e, 0xe3532a] },
   ice: { sky: 0x7fc4e6, haze: 0xf0fbff, cloud: 0xffffff, sea: [0x5fd0e0, 0x74dbe8], shore: [0xdff2f7, 0xcfe9f1], low: [0xf6fafc, 0xe9f2f6, 0xffffff], high: [0xa9cfe0, 0x9ac3d6], peak: [0x3f7fa6, 0x4a8cb3], props: ['pine', 'spire', 'pine', 'rock', 'house'], leaf: [0x1f7a78, 0x2f918c] },
   sand: { sky: 0xe8b765, haze: 0xfff0cf, cloud: 0xfff3da, sea: [0x1f9d93, 0x27aba0], shore: [0xfaf0d0, 0xf2e5bd], low: [0xe6b34d, 0xefc05c, 0xdca640], high: [0xc27a35, 0xb56f2f], peak: [0x8c4a26, 0x99542d], props: ['cactus', 'cactus', 'rock', 'spire', 'house'], leaf: [0x3f8f45, 0x57a350] },
   coral: { sky: 0x2fb7b0, haze: 0xffe3d6, cloud: 0xffffff, sea: [0x10807f, 0x158c8a], shore: [0xffffff, 0xf6ece6], low: [0xff7f66, 0xff8f76, 0xf4715a], high: [0xd94b52, 0xe35a5d], peak: [0xffd34d, 0xffdc6e], props: ['tree', 'spire', 'tree', 'rock', 'house'], leaf: [0xffd34d, 0xffffff, 0x10807f] }
@@ -44,13 +46,13 @@ function shape(name, p, r) { // the trees, rocks and houses, as little cubes
 const glow = new T.SphereGeometry(1, 48, 32)
 export class Planet {
   constructor(def) { // def: name, seed, pal, at (place in its system), level, prize, rare
-    Object.assign(this, def); this.look = PALS[this.pal]; this.group = new T.Group(); this.group.position.copy(this.at); this.level_ = new Int8Array(6 * N * N); this.shade = new Uint32Array(6 * N * N)
+    Object.assign(this, def); this.look = PALS[this.pal]; this.group = new T.Group(); this.group.position.copy(this.at); this.level_ = new Int8Array(6 * N * N); this.shade = new Uint32Array(6 * N * N); this.bed = new Int8Array(6 * N * N) // the bed is the level, but below nought where there is sea
     const r = rng(this.seed); this.pad = V(0, 1, 0); this.den = V(Math.sin(1.25), Math.cos(1.25), 0).applyAxisAngle(this.pad, r() * 6.28); this.spot = V(Math.sin(1.9), Math.cos(1.9), 0).applyAxisAngle(this.pad, r() * 6.28); while (this.spot.angleTo(this.den) < .8) this.spot.applyAxisAngle(this.pad, .5)
     const p = this.look, d = V(), pick = (a, k) => a[Math.floor(k * a.length)], M = N / 5, big = new Float32Array((M + 1) ** 2)
     for (let f = 0, n = 0; f < 6; f++) { for (let j = 0; j <= M; j++) for (let i = 0; i <= M; i++) big[j * (M + 1) + i] = fbm(toDir(f, i * 2 / M - 1, j * 2 / M - 1, d), 1.7, this.seed, 3) // the lie of the land needs few samples; only the detail is asked brick by brick
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++, n++) { toDir(f, (i + .5) * 2 / N - 1, (j + .5) * 2 / N - 1, d); const x = (i + .5) / 5, y = (j + .5) / 5, X = Math.floor(x), Y = Math.floor(y), o = Y * (M + 1) + X, u = x - X, v = y - Y, lie = lerp(lerp(big[o], big[o + 1], u), lerp(big[o + M + 1], big[o + M + 2], u), v), rough = vn(d.x * 21 + 50, d.y * 21 + 50, d.z * 21 + 50, this.seed + 5) - .5
         let e = (lie - .46) * 44 + rough * 1.5; if (e > 5) e = 5 + (e - 5) * 1.3 + rough * 1.6; for (const [c, w] of [[this.pad, .3], [this.den, .4], [this.spot, .14]]) e = lerp(1.3 + rough * .4, e, smoothstep(d.angleTo(c), w * .55, w * 1.5))
-        const h = this.level_[n] = clamp(Math.round(e * 3), 0, ROCK), k = hash(i >> 1, j, f, this.seed), t = h === 0 ? 'sea' : h < 5 && lie < .55 && d.angleTo(this.pad) > .3 ? 'shore' : h < 16 ? 'low' : h < 26 ? 'high' : 'peak'; this.shade[n] = pick(p[t], k) } }
+        const h = this.level_[n] = clamp(Math.round(e * 3), 0, ROCK), k = hash(i >> 1, j, f, this.seed), t = h === 0 ? 'sea' : h < 5 && lie < .55 && d.angleTo(this.pad) > .3 ? 'shore' : h < 16 ? 'low' : h < 26 ? 'high' : 'peak'; this.shade[n] = pick(p[t], k); this.bed[n] = h || -clamp(Math.round(e * -1.6), 1, 8) } }
     this.faces = FACES.map((_, f) => this.shell(f)); this.group.add(...this.faces)
     const halo = new T.Mesh(glow, new T.ShaderMaterial({ side: T.BackSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { c: { value: new T.Color(p.haze) } }, vertexShader: 'varying vec3 n,e;void main(){n=normalize(normalMatrix*normal);vec4 q=modelViewMatrix*vec4(position,1.);e=normalize(-q.xyz);gl_Position=projectionMatrix*q;}', fragmentShader: 'uniform vec3 c;varying vec3 n,e;void main(){float k=max(0.,-dot(n,e));gl_FragColor=vec4(c,smoothstep(0.,.55,k)*.5);}' })); halo.scale.setScalar(R * 1.2); this.halo = halo; this.group.add(halo); this.clouds()
   }
@@ -60,22 +62,41 @@ export class Planet {
     for (let i = 0; i < N * N; i++) { const h = this.shade[f * N * N + i]; px[i * 4] = h >> 16; px[i * 4 + 1] = h >> 8 & 255; px[i * 4 + 2] = h & 255; px[i * 4 + 3] = 255 }
     const t = new T.DataTexture(px, N, N); t.colorSpace = T.SRGBColorSpace; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; g.computeVertexNormals(); return new T.Mesh(g, new T.MeshStandardMaterial({ map: t, roughness: .8, envMapIntensity: .3, side: T.DoubleSide })) }
   chunk(c) { // laid the first time it is seen
-    const { f, i0, j0 } = c, a = new T.InstancedMesh(column, tinted, SIZE * SIZE), b = new T.InstancedMesh(columnFar, flat, SIZE * SIZE); let k = 0
-    for (let j = j0; j < j0 + SIZE; j++) for (let i = i0; i < i0 + SIZE; i++, k++) { const n = f * N * N + j * N + i; a.setMatrixAt(k, cellMatrix(f, i, j, N, R + this.level_[n] * STEP, DEEP, m4)); a.setColorAt(k, tone.setHex(this.shade[n])) }
-    b.instanceMatrix = a.instanceMatrix; b.instanceColor = a.instanceColor; a.receiveShadow = b.receiveShadow = true; a.computeBoundingSphere(); b.boundingSphere = a.boundingSphere; c.near = a; c.far = b; a.visible = b.visible = false; this.group.add(a, b) }
-  ground(d) { // how far out the ground lies in this direction, smoothed between bricks so wheels roll
-    const [f, u, v] = toCell(d), x = clamp((u + 1) * N / 2 - .5, 0, N - 1.001), y = clamp((v + 1) * N / 2 - .5, 0, N - 1.001), i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, o = f * N * N + j * N + i, h = this.level_
-    return R + STEP * ((h[o] * (1 - a) + h[o + 1] * a) * (1 - b) + (h[o + N] * (1 - a) + h[o + N + 1] * a) * b)
+    const { f, i0, j0 } = c, a = new T.InstancedMesh(column, tinted, SIZE * SIZE), b = new T.InstancedMesh(columnFar, flat, SIZE * SIZE), wet = []; let k = 0
+    for (let j = j0; j < j0 + SIZE; j++) for (let i = i0; i < i0 + SIZE; i++, k++) { const n = f * N * N + j * N + i, y = this.bed[n]; let o = 0; for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) o += clamp(this.bed[f * N * N + clamp(j + v, 0, N - 1) * N + clamp(i + u, 0, N - 1)] - y, -3, 4) // bricks at the foot of a step sit darker, bricks on the edge of one lighter
+      a.setMatrixAt(k, cellMatrix(f, i, j, N, R + y * STEP, DEEP, m4)); a.setColorAt(k, tone.setHex(y < 0 ? this.look.shore[n & 1] : this.shade[n]).multiplyScalar(clamp(1 - o * .024, .55, 1.1) * (y < 0 ? 1 + y * .06 : 1))); if (y < 0) wet.push(n) }
+    b.instanceMatrix = a.instanceMatrix; b.instanceColor = a.instanceColor; a.receiveShadow = b.receiveShadow = true; a.computeBoundingSphere(); b.boundingSphere = a.boundingSphere; c.near = a; c.far = b; a.visible = b.visible = false; this.group.add(a, b); if (wet.length) this.fill(c, wet) }
+  fill(c, wet) { // the sea on top: each brick knows the four beside it, over the cube's edges too
+    const { f } = c, a = new T.InstancedMesh(column, water, wet.length), b = new T.InstancedMesh(columnFar, waterFar, wet.length), side = new Int32Array(wet.length * 4), look = this.look
+    wet.forEach((n, k) => { const i = n % N, j = Math.floor(n / N) % N; a.setMatrixAt(k, cellMatrix(f, i, j, N, R, DEEP, m4)); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([u, v], s) => { const o = cellAt(toDir(f, (i + u + .5) * 2 / N - 1, (j + v + .5) * 2 / N - 1, v1)); side[k * 4 + s] = this.bed[o] < 0 ? o : n })
+      const y = -this.bed[n]; tone.setHex(this.shade[n]).multiplyScalar(1.35 - y * .05); if (y < 2) tone.lerp(hue.setHex(look.foam || 0xffffff), .3 + hash(i, j, f, 7) * .3); a.setColorAt(k, tone) })
+    b.instanceMatrix = a.instanceMatrix; b.instanceColor = a.instanceColor; a.receiveShadow = b.receiveShadow = true; a.computeBoundingSphere(); b.boundingSphere = a.boundingSphere; a.visible = b.visible = false; this.group.add(a, b); c.sea = { near: a, far: b, wet, side, rest: a.instanceMatrix.array.slice(), awake: false } }
+  waves(dt) { // water passes its height on to the water beside it. Only worked out near you
+    if (!this.chunks) return; SEA.t.value += dt; const { high, rise } = this, sea = this.chunks.filter(c => c.sea).map(c => c.sea), ease = Math.exp(-dt * 1.1)
+    for (const s of sea) if (s.near.visible !== s.awake) { s.awake = s.near.visible; for (const n of s.wet) high[n] = rise[n] = 0; s.moved = true } // nothing is left half way up when you drive off
+    for (const s of sea) if (s.awake) for (let k = 0; k < s.wet.length; k++) { const n = s.wet[k], o = s.side, q = k * 4; rise[n] = clamp((rise[n] + (high[o[q]] + high[o[q + 1]] + high[o[q + 2]] + high[o[q + 3]] - 4 * high[n]) * 70 * dt) * ease, -7, 7) }
+    for (const s of sea) { let top = 0; if (s.awake) for (const n of s.wet) { high[n] = clamp(high[n] + rise[n] * dt, -.8, .9); top = Math.max(top, Math.abs(high[n])) } if (top < .003 && !s.moved) continue
+      const m = s.near.instanceMatrix, o = m.array; for (let k = 0; k < s.wet.length; k++) for (let i = 12; i < 15; i++) o[k * 16 + i] = s.rest[k * 16 + i] * (1 + high[s.wet[k]] / R); m.needsUpdate = true; s.moved = top >= .003 }
+  }
+  poke(p, push, wide = 1.2) { // press on the sea, or lift it
+    if (!this.chunks) return; const n = cellAt(v1.copy(p).normalize()), i = n % N, j = Math.floor(n / N) % N, o = n - i - j * N, w = Math.ceil(wide / .65); for (let v = Math.max(0, j - w); v <= Math.min(N - 1, j + w); v++) for (let u = Math.max(0, i - w); u <= Math.min(N - 1, i + w); u++) { const k = 1 - Math.hypot(u - i, v - j) * .65 / wide; if (k > 0) this.rise[o + v * N + u] += push * k }
+  }
+  ground(d) { return R + STEP * this.blend(d, this.bed) } // how far out the ground lies in this direction, under the sea if there is one
+  water(d) { return this.chunks && this.bed[cellAt(d)] < 0 ? R + swell(d) + this.blend(d, this.high) : 0 } // and the top of the sea, or 0 on land
+  top(d) { return Math.max(this.ground(d), this.water(d)) }
+  blend(d, h) { // smoothed between bricks so wheels roll
+    const [f, u, v] = toCell(d), x = clamp((u + 1) * N / 2 - .5, 0, N - 1.001), y = clamp((v + 1) * N / 2 - .5, 0, N - 1.001), i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, o = f * N * N + j * N + i
+    return ((h[o] * (1 - a) + h[o + 1] * a) * (1 - b) + (h[o + N] * (1 - a) + h[o + N + 1] * a) * b)
   }
   wake() { // the one you are at gets real bricks, its trees and its houses
-    if (this.chunks) return; this.chunks = []; for (let f = 0; f < 6; f++) for (let j = 0; j < CH; j++) for (let i = 0; i < CH; i++) this.chunks.push({ f, i0: i * SIZE, j0: j * SIZE, d: toDir(f, (i + .5) * 2 / CH - 1, (j + .5) * 2 / CH - 1, V()) }); this.plant()
+    if (this.chunks) return; this.chunks = []; this.high = new Float32Array(6 * N * N); this.rise = new Float32Array(6 * N * N); SEA.foam.value.setHex(this.look.foam || 0xffffff); SEA.glow.value = this.look.foam ? .45 : 0; water.opacity = waterFar.opacity = this.look.foam ? .96 : .62; for (let f = 0; f < 6; f++) for (let j = 0; j < CH; j++) for (let i = 0; i < CH; i++) this.chunks.push({ f, i0: i * SIZE, j0: j * SIZE, d: toDir(f, (i + .5) * 2 / CH - 1, (j + .5) * 2 / CH - 1, V()) }); this.plant()
   }
-  sleep() { if (!this.chunks) return; for (const c of this.chunks) if (c.near) { this.group.remove(c.near, c.far); c.near.dispose() } for (const k of this.kinds) { this.group.remove(k.mesh); k.mesh.dispose(); k.mesh.geometry.dispose() } this.chunks = null; this.props = []; for (const f of this.faces) f.scale.setScalar(1) }
+  sleep() { if (!this.chunks) return; for (const c of this.chunks) if (c.near) { this.group.remove(c.near, c.far); c.near.dispose(); if (c.sea) { this.group.remove(c.sea.near, c.sea.far); c.sea.near.dispose() } } for (const k of this.kinds) { this.group.remove(k.mesh); k.mesh.dispose(); k.mesh.geometry.dispose() } this.chunks = null; this.props = []; for (const f of this.faces) f.scale.setScalar(1) }
   see(eye, all) { // which bricks are above the horizon, and which are near enough for real studs. all: lay every one at once, for films
-    if (!this.chunks) return; const l = eye.length(), h = Math.max(l, R + 3), near = l < R + 85, reach = Math.acos(R / h) + .3, close = Math.max(0, FINE - (l - R) * .5) / R; from.copy(eye).normalize(); let left = all ? 9999 : 14; for (const f of this.faces) f.scale.setScalar(near ? .985 : 1)
+    if (!this.chunks) return; const l = eye.length(), h = Math.max(l, R + 3), near = l < R + 85, reach = Math.acos(R / h) + .3, close = Math.max(0, FINE - (l - R) * .5) / R; from.copy(eye).normalize(); let left = all ? 9999 : 14; for (const f of this.faces) f.scale.setScalar(near ? .97 : 1)
     if (near && left) for (const c of this.chunks) if (!c.near && c.d.dot(from) > Math.cos(Math.min(reach, .32))) { if (!left--) break; this.chunk(c) }
-    for (const c of this.chunks) { const a = c.d.angleTo(from), on = near && a < reach; if (on && !c.near && left > 0) { left--; this.chunk(c) } if (c.near) { c.near.visible = on && a < close + .07; c.far.visible = on && !c.near.visible } }
-    if (!this.was || this.was.angleTo(from) > .03 || this.stale || Math.abs(this.high - l) > 6) { (this.was ||= V()).copy(from); this.high = l; this.stale = false; for (const k of this.kinds) { let n = 0; if (l < R + 240) for (const o of k.list) if (!o.gone && o.d.angleTo(from) < (k.small ? .34 : reach)) k.mesh.setMatrixAt(n++, o.m); k.mesh.count = n; k.mesh.instanceMatrix.needsUpdate = true } }
+    for (const c of this.chunks) { const a = c.d.angleTo(from), on = near && a < reach; if (on && !c.near && left > 0) { left--; this.chunk(c) } if (c.near) { c.near.visible = on && a < close + .07; c.far.visible = on && !c.near.visible; if (c.sea) { c.sea.near.visible = c.near.visible; c.sea.far.visible = c.far.visible } } }
+    if (!this.was || this.was.angleTo(from) > .03 || this.stale || Math.abs(this.from - l) > 6) { (this.was ||= V()).copy(from); this.from = l; this.stale = false; for (const k of this.kinds) { let n = 0; if (l < R + 240) for (const o of k.list) if (!o.gone && o.d.angleTo(from) < (k.small ? .34 : reach)) k.mesh.setMatrixAt(n++, o.m); k.mesh.count = n; k.mesh.instanceMatrix.needsUpdate = true } }
     const wide = Math.acos(R / h) + 1; from.applyAxisAngle(v2.set(0, 1, 0), -this.sky.rotation.y); for (const o of this.sky.children) o.visible = o.userData.d.angleTo(from) < wide
   }
   plant() {
@@ -98,7 +119,7 @@ export class Planet {
       for (let n = 0; n < TALL; n++) { const h = n / TALL, top = lerp(.25, 1, c), s = b(x * 1.7, y * 1.7 + h * .3, z * 1.7) * .5 + b(x * 3.1, y * 3.1 + h * .5, z * 3.1) * .3 + .1; if ((s + c * .55 - .72 - smoothstep(h, top * .35, top) * .55 - (h < .12 ? .08 : 0)) * 9 > .3) { list.push([f, i, j, n]); on.add(((f * M + j) * M + i) * TALL + n) } } }
     const has = (f, i, j, n) => i >= 0 && j >= 0 && i < M && j < M && n >= 0 && n < TALL && on.has(((f * M + j) * M + i) * TALL + n), Q4 = M / 4, sets = {}; this.sky = new T.Group(); this.puffs = []; this.away = new Set()
     for (const [f, i, j, n] of list) { if (has(f, i, j, n + 1) && has(f, i, j, n - 1) && has(f, i + 1, j, n) && has(f, i - 1, j, n) && has(f, i, j + 1, n) && has(f, i, j - 1, n)) continue; (sets[[f, Math.floor(i / Q4), Math.floor(j / Q4)]] ||= []).push([f, i, j, n]) } // shut in on every side: never seen, so never drawn
-    for (const k in sets) { const l = sets[k], o = new T.InstancedMesh(cloudBrick, fluff, l.length); l.forEach(([f, i, j, y], n) => { const m = cellMatrix(f, i, j, M, LOW + y * H, H, new T.Matrix4()); o.setMatrixAt(n, m); o.setColorAt(n, tone.setHex(this.look.cloud).multiplyScalar(.86 + y * .014 + hash(i, j, y, 3) * .04)); this.puffs.push({ o, n, m, at: new T.Vector3().setFromMatrixPosition(m), gone: 0 }) }); o.castShadow = true; o.computeBoundingSphere(); o.userData.d = o.boundingSphere.center.clone().normalize(); this.sky.add(o) }
+    for (const k in sets) { const l = sets[k], o = new T.InstancedMesh(cloudBrick, fluff, l.length); l.forEach(([f, i, j, y], n) => { const m = cellMatrix(f, i, j, M, LOW + y * H, H, new T.Matrix4()); o.setMatrixAt(n, m); o.setColorAt(n, tone.setHex(this.look.cloud).multiplyScalar(.9 + y * .012 + hash(i, j, y, 3) * .04).lerp(hue.setHex(this.look.sky), Math.max(0, .3 - y * .05))); this.puffs.push({ o, n, m, at: new T.Vector3().setFromMatrixPosition(m), gone: 0 }) }); o.castShadow = true; o.computeBoundingSphere(); o.userData.d = o.boundingSphere.center.clone().normalize(); this.sky.add(o) }
     this.group.add(this.sky)
   }
   drift(dt, who, knock) { // who: something flying, in this planet's space. knock(at, colour) for each brick it hits

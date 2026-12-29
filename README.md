@@ -10,6 +10,8 @@ You start on Tansy, a small round planet made of bricks. To leave, you need two 
 
 After that you can fly to Cinder, find an AA battery, take a hyperdrive and jump to other stars. Those are made up as you go.
 
+The seas are loose bricks too. Machines float and leave a wake, heavy ones sit lower, and wheels are slower in water than on land.
+
 Parts that get shot off are gone. Rebuild with loose bricks in a fight, or open the builder when it is quiet.
 
 ## Controls
@@ -31,7 +33,7 @@ There is no build step. Serve the folder and open it:
     python3 -m http.server
 
 - `game.js`: driving, fighting, flying, building and the screen
-- `planet.js`: planets, scenery and clouds
+- `planet.js`: planets, seas, scenery and clouds
 - `bricks.js`: every part and the rare items
 - `sound.js`: sound effects
 

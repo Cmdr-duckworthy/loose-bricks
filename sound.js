@@ -15,6 +15,7 @@ export const tick = () => hiss('bandpass', 1500, 700, .4, .06)
 export const clang = () => note('triangle', 1700, 1500, .16, .25)
 export const shot = (k, v = 1) => { note('square', 420 - k * 300, 70, .2 * v, .1 + k * .12); hiss('lowpass', 2400, 300, .35 * v, .08 + k * .15) }
 export const thud = (k = .7) => { note('sine', 95, 34, .8 * Math.max(.05, k), .32); hiss('lowpass', 500, 90, .4 * Math.max(.05, k), .2) }
+export const splash = k => { hiss('bandpass', 900 + k * 500, 260, .5 * k, .25 + k * .3); hiss('highpass', 3200, 1800, .12 * k, .4) }
 export const crumble = () => { if (!C) return; for (let i = 0; i < 9; i++) setTimeout(() => hiss('bandpass', 1400 + Math.random() * 2200, 900, .3, .05), i * 28 + Math.random() * 30) }
 export const boom = (k = 1) => { note('sine', 120, 28, .9 * k, .7); hiss('lowpass', 1800, 60, .8 * k, .9); crumble() }
 export const squirt = () => { hiss('bandpass', 500, 2600, .5, .5); note('sine', 180, 520, .2, .4) }
