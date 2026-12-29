@@ -37,6 +37,7 @@ There is no build step. Serve the folder and open it:
 - `bricks.js`: every part and the rare items
 - `sky.js`: the hours of the day, far air and sun rays, brought over from Pixel Jet
 - `sound.js`: sound effects
+- `mockup/`: a pixel-art version with planes that fly like Pixel Jet's, to try at `/mockup/`. The game does not use it
 
 The game is saved in your browser. It uses [three.js](https://threejs.org) (MIT licence), loaded from jsDelivr.
 
