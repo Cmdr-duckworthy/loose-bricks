@@ -3,57 +3,62 @@
 <head>
 <meta charset="utf-8">
 <title>Loose Bricks</title>
-<meta name="description" content="Build a machine from bricks, lose bits of it, and fly what is left to another planet.">
+<meta name="description" content="Build a brick car, turn it into a plane, beat the walking boss and take its rocket to space.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<meta name="theme-color" content="#10263a">
+<meta name="theme-color" content="#1d1a2c">
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&display=swap">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 <style>
-:root{color-scheme:light;--ink:#10263a;--paper:#fff;--pop:#ff5a1f;--soft:#d7e6ee;--sun:#ffc42e}
+:root{color-scheme:dark;--ink:#1d1a2c;--text:#f7ecd9;--plate:#39434f;--pop:#e23b2e;--sun:#ffc42e;--soft:#ffffff2b}
 *{font-size-adjust:.55!important;font-synthesis:none;box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#10263a;color:var(--ink);font:600 15px/1.35 "Jersey 10",ui-monospace,monospace;touch-action:none;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#1d1a2c;color:var(--text);font:600 15px/1.35 "Jersey 10",ui-monospace,monospace;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{image-rendering:pixelated;position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-button{font:800 16px/1.1 "Jersey 10",ui-monospace,monospace;color:var(--ink);background:var(--paper);border:2.5px solid var(--ink);border-radius:0;min-height:44px;padding:9px 15px;cursor:pointer;touch-action:none}
-button:active{transform:translateY(2px)}button:focus-visible,a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
-button.go{background:var(--pop);color:#fff}button[aria-pressed=true]{background:var(--ink);color:#fff}
+/* A button is a brick: studs on top, light on the upper edge, shade on the lower */
+button{--k:#56626f;--t:var(--text);font:400 16px/1.1 "Jersey 10",ui-monospace,monospace;color:var(--t);background:var(--k);border:0;border-radius:0;min-height:44px;padding:9px 15px 12px;cursor:pointer;touch-action:none;position:relative;box-shadow:inset 0 3px #ffffff40,inset 0 -5px #0000003d}
+button::before{content:"";position:absolute;left:3px;right:3px;top:-6px;height:6px;background:linear-gradient(90deg,#0000 5px,var(--k) 5px 17px,#0000 17px) 0 0/22px 6px round;box-shadow:none;filter:brightness(1.18);pointer-events:none}
+button:active{box-shadow:inset 0 3px #0000003d}button:active::before{top:-3px;height:3px}button:focus-visible,a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+button.go{--k:var(--pop)}button[aria-pressed=true]{--k:var(--sun);--t:var(--ink)}
 [hidden]{display:none!important}
-.box{background:var(--paper);border:2.5px solid var(--ink);border-radius:0}
+.box{background:var(--plate) radial-gradient(circle at 50% 50%,#ffffff0d 6px,#0000 6.5px) 0 0/22px 22px;box-shadow:inset 0 3px #ffffff26,inset 0 -5px #0000003d}#hud,#menu{text-shadow:2px 2px 0 var(--ink)}#hud button,#menu button{text-shadow:none}
 #hud{position:fixed;inset:0;pointer-events:none}#hud button{pointer-events:auto}
-#goal{position:absolute;left:12px;top:12px;max-width:min(330px,calc(100% - 170px));padding:9px 13px}
-#goal b{display:block;font-size:17px;font-weight:850;line-height:1.15}#goal span{font-size:13px;font-weight:550}
-#bars{display:flex;gap:4px;margin-top:7px}#bars i{flex:1;height:9px;background:var(--soft);border-radius:0}#bars i.on{background:var(--pop)}
-#top{position:absolute;right:12px;top:12px;display:flex;gap:8px;align-items:center}#count{padding:0 12px;height:44px;display:flex;gap:8px;align-items:center;font-size:18px;font-weight:850}
+#goal{position:absolute;left:12px;top:12px;max-width:min(330px,calc(100% - 170px))}
+#goal b{display:block;font-size:21px;font-weight:850;line-height:1.15}#goal span{font-size:16px;font-weight:550}
+#bars{display:flex;gap:4px;margin-top:7px}#bars i{flex:1;height:9px;max-width:26px;background:#1d1a2c80;border-radius:0}#bars i.on{background:var(--pop)}
+#top{position:absolute;right:12px;top:12px;display:flex;gap:8px;align-items:center}#count{padding:0 6px;height:44px;display:flex;gap:8px;align-items:center;font-size:18px;font-weight:850}
 #count svg{width:22px}
-#boss{position:absolute;left:50%;top:104px;transform:translateX(-50%);width:min(380px,calc(100% - 40px));text-align:center;color:#fff;font-size:17px;font-weight:850;text-shadow:0 1px 4px #0009}
-#boss div{height:13px;border:2.5px solid var(--ink);border-radius:0;background:#fff;margin-top:4px;overflow:hidden}#boss i{display:block;height:100%;background:var(--pop)}
-#sight{position:absolute;left:50%;top:44%;width:30px;height:30px;margin:-15px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 1.5px #10263a88,inset 0 0 0 1.5px #10263a88}#sight.lock{border-color:var(--pop);transform:scale(.75)}
-.mark{position:absolute;left:0;top:0;color:#fff;font-size:13px;font-weight:800;text-align:center;white-space:nowrap;text-shadow:0 1px 3px #000b;will-change:transform}
+#radar{position:absolute;inset:auto;right:12px;top:72px;width:128px;height:128px}@media(max-width:700px),(max-height:520px){#radar{width:96px;height:96px}}
+#boss{position:absolute;left:50%;top:104px;transform:translateX(-50%);width:min(380px,calc(100% - 40px));text-align:center;color:#fff;font-size:17px;font-weight:850;text-shadow:2px 2px 0 var(--ink)}
+#boss div{height:12px;background:#1d1a2c99;margin-top:4px;overflow:hidden}#boss i{display:block;height:100%;background:var(--pop)}
+#sight{position:absolute;left:50%;top:44%;width:30px;height:30px;margin:-15px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 1.5px #1d1a2c88,inset 0 0 0 1.5px #1d1a2c88}#sight.lock{border-color:var(--pop);transform:scale(.75)}
+.mark{position:absolute;left:0;top:0;color:#fff;font-size:13px;font-weight:800;text-align:center;white-space:nowrap;text-shadow:2px 2px 0 var(--ink);will-change:transform}
 .mark::before{content:"";display:block;width:14px;height:14px;margin:0 auto 4px;background:var(--c,var(--pop));border:2.5px solid #fff;transform:rotate(45deg)}
-#say{position:absolute;left:50%;top:24%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 48px);padding:10px 16px;text-align:center;font-size:17px;font-weight:800;transition:opacity .2s}
+#say{position:absolute;left:50%;top:24%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 48px);text-align:center;font-size:26px;transition:opacity .2s}
 #act{position:absolute;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);font-size:19px;padding:14px 22px}#act:active{transform:translate(-50%,2px)}
 #left{position:absolute;left:14px;bottom:calc(18px + env(safe-area-inset-bottom));display:flex;gap:8px}
 #pads{position:absolute;right:16px;bottom:calc(22px + env(safe-area-inset-bottom));display:none;gap:12px;align-items:end}
 .touch #pads{display:flex}.touch #left{bottom:calc(196px + env(safe-area-inset-bottom));flex-direction:column;align-items:start}.touch #act{bottom:calc(196px + env(safe-area-inset-bottom))}
 #pads button{width:84px;height:84px;padding:0}#pads #fire{width:104px;height:104px;font-size:20px}
-#lever{display:none;width:46px;height:170px;position:relative;background:#fffc;border:2.5px solid var(--ink);pointer-events:auto;touch-action:none}#lever i{position:absolute;inset:auto 0 0;height:0;background:var(--pop);pointer-events:none}[data-mode=fly] #lever{display:block;grid-row:1/3;grid-column:2;height:206px}[data-mode=fly] #pads{grid-template-columns:auto auto;justify-items:end}.touch[data-mode=fly] #pads{display:grid}
+#lever{display:none;width:46px;height:170px;position:relative;background:#1d1a2c99;box-shadow:0 0 0 3px var(--ink);pointer-events:auto;touch-action:none}#lever i{position:absolute;inset:auto 0 0;height:0;background:var(--pop);pointer-events:none}[data-mode=fly] #lever{display:block;grid-row:1/3;grid-column:2;height:206px}[data-mode=fly] #pads{grid-template-columns:auto auto;justify-items:end}.touch[data-mode=fly] #pads{display:grid}
 #stick{position:absolute;width:120px;height:120px;margin:-60px;border:3px solid #fffb;border-radius:50%;display:none}#stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:#fffd}
-#keys{position:absolute;right:16px;bottom:16px;color:#fff;font-size:14px;text-shadow:0 1px 3px #000a;text-align:right}.touch #keys{display:none}
-#fuel{position:absolute;left:50%;top:calc(44% + 30px);width:84px;height:7px;margin-left:-42px;border:1.5px solid #10263a;background:#fff8}#fuel i{display:block;height:100%;background:var(--sun)}
-.sheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(760px,100%);background:var(--paper);border:2.5px solid var(--ink);border-bottom:0;border-radius:0;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
-#tray{display:flex;gap:8px;overflow-x:auto;touch-action:pan-x;padding:2px 2px 8px}#tray button{flex:none;width:92px;padding:4px 4px 7px;font-size:13px;line-height:1.15}#tray img{display:block;width:70px;height:62px;margin:0 auto 3px;object-fit:contain}#tray button[aria-pressed=true]{background:var(--sun);color:var(--ink)}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#paint{flex-wrap:nowrap;gap:5px!important}#paint button{flex:1;max-width:60px;padding:0;background:var(--k)}#paint button[aria-pressed=true]{box-shadow:0 0 0 3px #fff inset}
+#keys{position:absolute;right:16px;bottom:16px;color:#fff;font-size:14px;text-shadow:2px 2px 0 var(--ink);text-align:right}.touch #keys{display:none}
+#fuel{position:absolute;left:50%;top:calc(44% + 30px);width:84px;height:7px;margin-left:-42px;border:1.5px solid #1d1a2c;background:#fff8}#fuel i{display:block;height:100%;background:var(--sun)}
+.sheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(760px,100%);background:var(--plate);box-shadow:inset 0 3px #ffffff26;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
+#tray{display:flex;margin-top:0;gap:8px;overflow-x:auto;touch-action:pan-x;padding:2px 2px 8px}#tray button{--k:#2c343e;flex:none;width:92px;padding:4px 4px 7px;font-size:13px;line-height:1.15}#tray img{display:block;width:70px;height:62px;margin:0 auto 3px;object-fit:contain}#tray button::before,#paint button::before{display:none}#tray button[aria-pressed=true]{--k:var(--sun)}#paint button{box-shadow:0 0 0 2px #ffffff59}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#paint{flex-wrap:nowrap;gap:5px!important}#paint button{flex:1;max-width:60px;padding:0}#paint button[aria-pressed=true]{box-shadow:inset 0 0 0 4px var(--text)}
 #stats{font-size:14px;margin:0 0 8px;display:flex;justify-content:space-between;gap:10px}
 #btop{position:fixed;left:12px;right:12px;top:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}#btop button{pointer-events:auto}
-#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:24px 20px calc(24px + env(safe-area-inset-bottom));text-align:center;color:#fff;pointer-events:none}#menu>*{pointer-events:auto}
-#menu p{margin:0 0 16px;max-width:30em;font-size:18px;text-shadow:0 1px 5px #000a}#menu .go{font-size:24px;padding:16px 46px}#menu nav{display:flex;gap:18px;margin-top:16px;flex-wrap:wrap;justify-content:center}#menu a,#menu nav button{color:#fff;background:none;border:0;font-size:15px;font-weight:700;text-decoration:underline;padding:10px 4px;min-height:44px}
+#menu{position:fixed;inset:0;pointer-events:none}#menu>*{pointer-events:auto}
+/* The menu is three bricks stacked a stud out of line, so only the top one shows its studs */
+#stack{position:absolute;left:max(4vw,20px);bottom:calc(max(7vh,28px) + env(safe-area-inset-bottom));display:flex;flex-direction:column}#stack button{width:264px;text-align:left;font-size:22px;min-height:52px;padding-left:18px}#stack .go{font-size:32px;min-height:66px}#stack button+button::before{display:none}#stack button:nth-child(2){--k:var(--sun);--t:var(--ink);margin-left:22px}#stack button:nth-child(3){--k:#1f6fd0}
+#legal{position:absolute;right:16px;bottom:calc(8px + env(safe-area-inset-bottom))}#legal a{color:var(--text);font-size:15px;display:inline-block;padding:12px 6px}
 h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#card{padding:16px 18px;text-align:center}#card h2,.panel h2{margin:0 0 4px;font-size:32px;font-weight:900;font-stretch:112%;line-height:1.05}#card p{margin:0 auto 14px;max-width:34em;font-size:16px;font-weight:550}
-.panel{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:#10263acc}.panel>div{width:min(460px,100%);max-height:100%;overflow:auto;padding:20px}
-.panel ul{padding:0;margin:12px 0;list-style:none}.panel li{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-top:1.5px solid var(--soft);font-size:15px}.panel li b{font-weight:850}
+#card{padding:16px 18px;text-align:center}#card h2,.panel h2{margin:0 0 4px;font-size:32px;font-weight:400;line-height:1.05}#card p{margin:0 auto 14px;max-width:34em;font-size:16px;font-weight:550}
+.panel{z-index:2;position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:#1d1a2cd9}.panel>div{width:min(460px,100%);max-height:100%;overflow:auto;padding:20px}
+.panel ul{padding:0;margin:12px 0;list-style:none}.panel li{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-top:2px solid var(--soft);font-size:15px}.panel li b{color:var(--sun);font-weight:400;white-space:nowrap}.panel h3{margin:16px 0 4px;font-size:19px;font-weight:400}.touch .pc,body:not(.touch) .ph{display:none}.panel ul{margin:0}#how .row{margin-top:18px}
 #stars{display:grid;gap:8px;margin:14px 0}#stars button{display:flex;justify-content:space-between;text-align:left}#stars small{font-weight:600}
-#wait{position:fixed;inset:0;display:grid;place-items:center;color:#fff;font-size:20px;font-weight:800;background:#10263a}
+#wait{position:fixed;inset:0;display:grid;place-items:center;color:#fff;font-size:20px;font-weight:800;background:#1d1a2c}
 @media(max-width:700px){#act{bottom:calc(84px + env(safe-area-inset-bottom))}#keys{bottom:82px;left:16px;display:none}}
 @media(max-height:520px){#boss{top:14px}#act{bottom:16px!important}.touch #left{bottom:18px;left:42%;flex-direction:row;display:flex}.touch #act{left:36%}#tray img{height:44px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -61,16 +66,17 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </head>
 <body>
 <h1>Loose Bricks</h1>
-<div id="wait">Tipping out the bricks</div>
+<div id="wait">Loading</div>
 <div id="hud" hidden>
   <div id="marks"></div>
-  <div id="goal" class="box"><b></b><span></span><div id="bars"><i></i><i></i><i></i><i></i><i></i></div></div>
-  <div id="top"><div id="count" class="box" aria-label="Loose bricks"><svg viewBox="0 0 22 20" aria-hidden="true"><path d="M2 7h18v11H2zM4 3h5v4H4zM13 3h5v4h-5z" fill="#ff5a1f" stroke="#10263a" stroke-width="2" stroke-linejoin="round"/></svg><span>0</span></div><button id="help">Help</button></div>
+  <div id="goal"><b></b><span></span><div id="bars"><i></i><i></i><i></i><i></i><i></i></div></div>
+  <div id="top"><div id="count" aria-label="Loose bricks"><svg viewBox="0 0 22 20" aria-hidden="true"><path d="M2 7h18v11H2zM4 3h5v4H4zM13 3h5v4h-5z" fill="#ff5a1f" stroke="#1d1a2c" stroke-width="2" stroke-linejoin="round"/></svg><span>0</span></div><button id="help">Help</button></div>
+  <canvas id="radar" hidden aria-label="Map: red is the boss, orange are enemies"></canvas>
   <div id="boss" hidden><span></span><div><i></i></div></div>
   <div id="sight"></div><div id="fuel"><i></i></div>
-  <div id="say" class="box" role="status" style="opacity:0"></div>
+  <div id="say" role="status" style="opacity:0"></div>
   <button id="act" class="go" hidden></button>
-  <div id="left"><button id="build">Build</button><button id="fix" hidden></button><button id="map" hidden>Star map</button><button id="fly">Fly</button><button id="plane" hidden>Plane: Jet</button></div>
+  <div id="left"><button id="build">Build</button><button id="fix" hidden></button><button id="map" hidden>Star map</button><button id="fly">Fly</button><button id="plane" hidden>Swap to prop</button></div>
   <div id="pads"><div id="lever" aria-label="Throttle"><i></i></div><button id="jets">Jets</button><button id="fire" class="go">Fire</button></div>
   <div id="stick"><i></i></div>
   <div id="keys"></div>
@@ -83,11 +89,13 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
     <div class="row" id="paint" style="margin-top:8px"></div></div>
 </div>
 <div id="card" class="sheet" hidden><h2></h2><p></p><button class="go"></button></div>
-<div id="chart" class="panel" hidden><div class="box"><h2>Star map</h2><p>Pick a star, point your nose at it, then hold the boost.</p><div id="stars"></div><button id="nomap">Close</button></div></div>
-<div id="how" class="panel" hidden><div class="box"><h2>How to play</h2><ul>
-  <li><span>Drive, or steer in space</span><b>Left stick or W A S D</b></li><li><span>Look around</span><b>Drag</b></li><li><span>Fire</span><b>Fire button, click or F</b></li><li><span>Jump jets, or boost in space</span><b>Jets button or Space</b></li><li><span>Launch, land, pick up</span><b>Orange button or E</b></li><li><span>Get in a plane, or back out</span><b>Fly button or V, then B</b></li><li><span>Fly on a phone</span><b>Point with your left thumb</b></li><li><span>Fly on keys</span><b>W S pitch, A D roll, E Q throttle</b></li><li><span>Plane guns, missile</span><b>Fire or Space, Missile or F</b></li><li><span>Barrel roll</span><b>Double tap A, D or the stick</b></li><li><span>Build</span><b>Build button or B</b></li><li><span>Star map</span><b>M</b></li></ul>
-  <p>Parts that get shot off are gone. Rebuild mid-fight with loose bricks, or open the builder once it is quiet.</p><div class="row"><button id="close" class="go">Got it</button><button id="sound" aria-pressed="true">Sound</button><button id="look2">Look: Pixel</button><button id="wipe">Start over</button></div></div></div>
-<div id="menu" hidden><p>Build it. Lose bits of it. Fly what is left to another planet.</p><button id="play" class="go">Play</button><nav><button id="how2">How to play</button><button id="look">Look: Pixel</button><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav></div>
+<div id="chart" class="panel" hidden><div class="box"><h2>Star map</h2><p>Point the ship at the star you pick and hold boost.</p><div id="stars"></div><button id="nomap">Close</button></div></div>
+<div id="how" class="panel" hidden><div class="box"><h2>Controls</h2>
+  <h3>Driving</h3><ul class="pc"><li><span>Drive</span><b>W A S D</b></li><li><span>Look, shoot</span><b>drag, click</b></li><li><span>Jump jets</span><b>Space</b></li><li><span>Build</span><b>B</b></li><li><span>Turn into a plane and back</span><b>V</b></li><li><span>Launch, land</span><b>E</b></li><li><span>Star map, in space</span><b>M</b></li></ul>
+  <ul class="ph"><li><span>Drive</span><b>left thumb</b></li><li><span>Look</span><b>drag on the right</b></li><li><span>Turn into a plane and back</span><b>Fly, Drive</b></li></ul>
+  <h3>Flying</h3><ul class="pc"><li><span>Nose down, up</span><b>W S</b></li><li><span>Roll</span><b>A D</b></li><li><span>Barrel roll</span><b>A or D twice</b></li><li><span>Throttle</span><b>E Q</b></li><li><span>Guns, missile</span><b>Space, F</b></li><li><span>Cockpit view</span><b>C</b></li></ul>
+  <ul class="ph"><li><span>Steer</span><b>left thumb</b></li><li><span>Throttle</span><b>bar on the right</b></li><li><span>Barrel roll</span><b>tap left side twice</b></li></ul><div class="row"><button id="close" class="go">Close</button><button id="sound" aria-pressed="true">Sound</button><button id="look2">Look: Pixel</button><button id="wipe">Start over</button></div></div></div>
+<div id="menu" hidden><div id="stack"><button id="play" class="go">Play</button><button id="how2">Controls</button><button id="look">Look: pixel</button></div><div id="legal"><a href="privacy.html">Privacy</a> <a href="terms.html">Terms</a></div></div>
 <script type="module" src="game.js"></script>
 </body>
 </html>

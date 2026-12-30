@@ -88,6 +88,7 @@ export class Planet {
   }
   ground(d) { return R + STEP * this.blend(d, this.bed) } // how far out the ground lies in this direction, under the sea if there is one
   water(d) { return this.chunks && this.bed[cellAt(d)] < 0 ? R + swell(d) + this.blend(d, this.high) : 0 } // and the top of the sea, or 0 on land
+  tint(d) { const n = cellAt(d); return this.bed[n] < 0 ? this.look.sea[0] : this.shade[n] }
   top(d) { return Math.max(this.ground(d), this.water(d)) }
   blend(d, h) { // smoothed between bricks so wheels roll
     const [f, u, v] = toCell(d), x = clamp((u + 1) * N / 2 - .5, 0, N - 1.001), y = clamp((v + 1) * N / 2 - .5, 0, N - 1.001), i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, o = f * N * N + j * N + i
