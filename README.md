@@ -12,7 +12,9 @@ After that you can fly to Cinder, find an AA battery, take a hyperdrive and jump
 
 A day lasts twelve minutes, from noon through evening and a starry night back to morning. The seas are loose bricks too. Machines float and leave a wake, heavy ones sit lower, and wheels are slower in water than on land.
 
-Parts that get shot off are gone. Rebuild with loose bricks in a fight, or open the builder when it is quiet.
+You can only build with bricks you have knocked out of something, and they keep their colour. A red house gives red bricks, trees give green ones. Each part takes its bricks from one colour, and taking a part off puts them back.
+
+Parts that get shot off are gone. Rebuild with loose bricks in a fight, or open the builder when it is quiet. If you are short of a colour, the part comes back in the one you have most of.
 
 Every planet has a runway. Press Fly and your machine comes apart and turns into a jet or a propeller plane: on the runway you take off from it, anywhere else you change on the way up. Press Drive to change back, on the ground or in the air.
 
