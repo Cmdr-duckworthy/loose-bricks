@@ -107,7 +107,7 @@ export class Planet {
     const wide = Math.acos(R / h) + 1; from.applyAxisAngle(v2.set(0, 1, 0), -this.sky.rotation.y); for (const o of this.sky.children) o.visible = o.userData.d.angleTo(from) < wide
   }
   plant() {
-    const r = rng(this.seed + 9), p = this.look, pick = a => a[Math.floor(r() * a.length)]; this.props = []; this.kinds = []; this.was = null
+    const r = rng(this.seed + 9), p = this.look, pick = a => a[Math.floor(r() * a.length)]; this.props = []; this.felled = []; this.kinds = []; this.was = null
     for (const name of [...new Set(p.props)]) for (let i = 0; i < 3; i++) this.kinds.push({ name, ...shape(name, p, r), list: [] }); for (let i = 0; i < 5; i++) this.kinds.push({ name: 'small', small: true, ...shape('small', p, r), list: [] })
     // everything is pressed onto the studs: square to the bricks under it, turned by quarters only
     const stand = (k, d) => { const [f, u, v] = toCell(d), i = Math.floor((u + 1) * N / 2), j = Math.floor((v + 1) * N / 2); cellMatrix(f, i, j, N, 1, 1, m4); const x = V(), z = V(), y = toDir(f, (i + .5) * 2 / N - 1, (j + .5) * 2 / N - 1, V()); x.setFromMatrixColumn(m4, 0).addScaledVector(y, -x.dot(y)).normalize(); z.crossVectors(x, y)
@@ -120,8 +120,9 @@ export class Planet {
     for (const k of this.kinds) { k.mesh = new T.InstancedMesh(k.geo, plastic, Math.max(1, k.list.length)); k.mesh.castShadow = !k.small; k.mesh.receiveShadow = true; k.mesh.frustumCulled = false; k.mesh.count = 0; this.group.add(k.mesh) }
   }
   smash(o, spill, most = 70) { // spill(at, colour) for the bricks it was made of
-    this.props.splice(this.props.indexOf(o), 1); o.gone = this.stale = true; const b = o.k.bricks, step = Math.max(1, b.length / most); for (let i = 0; i < b.length; i += step) { const [x, y, z, c] = b[Math.floor(i)]; spill(v1.set(x, y, z).applyMatrix4(o.m), c) }
+    this.props.splice(this.props.indexOf(o), 1); o.gone = this.stale = true; this.felled.push(o); const b = o.k.bricks, step = Math.max(1, b.length / most); for (let i = 0; i < b.length; i += step) { const [x, y, z, c] = b[Math.floor(i)]; spill(v1.set(x, y, z).applyMatrix4(o.m), c) }
   }
+  regrow(p) { this.felled = this.felled.filter(o => { if (o.at.distanceTo(p) < 12) return true; o.gone = false; o.hp = o.k.hp; this.props.push(o) }); this.stale = true } // everything smashed stands again, but not on top of you
   // Pixel Jet's clouds: the same rounded blobs of noise and the same cut-off, asked once per brick instead of once per pixel.
   // Its holes too: what flies through knocks bricks out, and they are back ten seconds later
   clouds() {
