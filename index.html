@@ -28,13 +28,14 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--ink);outline-offset
 #goal b{font-size:19px;font-weight:700;line-height:1.15}#goal span{font-size:15px;font-variant-numeric:tabular-nums}
 #bars{display:flex;gap:3px;margin-top:5px}#bars i{flex:1;height:7px;max-width:24px;background:var(--parts)}#bars i.on{background:var(--pop)}
 #top{position:absolute;right:12px;top:12px;display:flex;gap:8px}#count{background:var(--parts);border-radius:3px;padding:0 12px 0 9px;height:44px;display:flex;gap:6px;align-items:center;font-size:19px;font-weight:700}#count svg{width:30px}
+#count{background-repeat:no-repeat;background-position:0 100%;background-size:100% 6px} /* a strip of the colours you hold, each as long as its pile */
 #radar{position:absolute;inset:auto;right:12px;top:66px;width:128px;height:128px}@media(max-width:700px),(max-height:520px){#radar{width:96px;height:96px}}
 #boss{position:absolute;left:50%;top:104px;transform:translateX(-50%);width:min(340px,calc(100% - 40px));background:var(--paper);border-radius:3px;padding:6px 12px 10px;font-weight:700}
 #boss div{height:8px;background:var(--parts);margin-top:4px}#boss i{display:block;height:100%;background:var(--pop)}
 #sight{position:absolute;left:50%;top:44%;width:26px;height:26px;margin:-13px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px var(--ink)}#sight.lock{border-color:var(--pop);transform:scale(.75)}
 .mark{position:absolute;left:0;top:0;background:var(--paper);padding:2px 7px 3px;border-radius:3px;font-size:14px;font-weight:600;line-height:1.2;white-space:nowrap;will-change:transform}
 .mark::after{content:"";position:absolute;left:50%;top:100%;margin-left:-7px;border:7px solid #0000;border-top:9px solid var(--c,var(--pop));border-bottom:0}
-#say{position:absolute;left:50%;top:22%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 48px);background:var(--paper);border-radius:3px;padding:7px 14px 8px;text-align:center;font-size:20px;font-weight:600;line-height:1.2}
+#say{pointer-events:none;position:fixed;left:50%;top:22%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 48px);background:var(--paper);border-radius:3px;padding:7px 14px 8px;text-align:center;font-size:20px;font-weight:600;line-height:1.2}
 #act{position:absolute;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);font-size:20px;padding:14px 24px}
 #left{position:absolute;left:14px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:6px}
 #pads{position:absolute;right:16px;bottom:calc(22px + env(safe-area-inset-bottom));display:none;gap:10px;align-items:end}
@@ -47,8 +48,8 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--ink);outline-offset
 .sheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(760px,100%);padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
 .sheet{opacity:.999} /* or Chromium leaves out the wrong part of the picture behind a solid full-width sheet */
 /* The parts list */
-#tray{display:flex;overflow-x:auto;touch-action:pan-x;background:var(--parts);margin:0 -14px 10px;padding:6px 14px}#tray button{flex:none;width:88px;padding:4px;font-size:14px}#tray img{display:block;width:70px;height:62px;margin:0 auto 1px;object-fit:contain}
-.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}#paint{flex-wrap:nowrap;margin-top:8px}#paint button{flex:1;max-width:60px;padding:0;background:var(--k)!important;border:1px solid var(--line)}#paint button[aria-pressed=true]{border:0;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 6px var(--paper)}
+#tray{display:flex;overflow-x:auto;touch-action:pan-x;background:var(--parts);margin:0 -14px 10px;padding:6px 14px}#tray button{flex:none;width:88px;padding:4px;font-size:14px}#tray small{display:block;font-weight:500}#tray .short{opacity:.4}#tray img{display:block;width:70px;height:62px;margin:0 auto 1px;object-fit:contain}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}#paint{flex-wrap:nowrap;margin-top:8px}#paint button{flex:1;max-width:60px;padding:0;color:var(--ink);background:var(--k)!important;border:1px solid var(--line)}#paint button[aria-pressed=true]{border:0;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 6px var(--paper)}#paint :nth-child(4),#paint :nth-child(5),#paint :nth-child(6),#paint :nth-child(8){color:#fff}
 #stats{margin:0 0 8px;display:flex;justify-content:space-between;gap:10px;font-weight:600}
 #btop{position:fixed;left:12px;right:12px;top:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}#btop button{pointer-events:auto}
 #menu{position:fixed;inset:0;pointer-events:none}#menu>*{pointer-events:auto}
@@ -75,7 +76,6 @@ h2,h3{font-weight:700;line-height:1.1}#card h2,.panel h2{margin:0 0 6px;font-siz
   <canvas id="radar" hidden aria-label="Map: red is the boss, orange are enemies"></canvas>
   <div id="boss" hidden><span></span><div><i></i></div></div>
   <div id="sight"></div><div id="fuel"><i></i></div>
-  <div id="say" role="status" style="opacity:0"></div>
   <button id="act" class="go" hidden></button>
   <div id="left"><button id="build">Build</button><button id="fix" hidden></button><button id="map" hidden>Star map</button><button id="fly">Fly</button><button id="plane" hidden>Swap to prop</button></div>
   <div id="pads"><div id="lever" aria-label="Throttle"><i></i></div><button id="jets">Jets</button><button id="fire" class="go">Fire</button></div>
@@ -89,11 +89,12 @@ h2,h3{font-weight:700;line-height:1.1}#card h2,.panel h2{margin:0 0 6px;font-siz
     <div class="row" style="justify-content:space-between"><div class="row" id="tools"><button data-k="add" aria-pressed="true">Add</button><button data-k="cut" aria-pressed="false">Remove</button><button data-k="paint" aria-pressed="false">Paint</button></div><div class="row"><button data-p="0">Buggy</button><button data-p="1">Tank</button><button data-p="2">Glider</button></div></div>
     <div class="row" id="paint"></div></div>
 </div>
+<div id="say" role="status" style="opacity:0"></div>
 <div id="card" class="sheet" hidden><h2></h2><p></p><button class="go"></button></div>
 <div id="chart" class="panel" hidden><div class="box"><h2>Star map</h2><p>Point the ship at the star you pick and hold boost.</p><div id="stars"></div><button id="nomap">Close</button></div></div>
 <div id="how" class="panel" hidden><div class="box"><h2>Controls</h2>
-  <h3>Driving</h3><ul class="pc"><li><span>Drive</span><b>W A S D</b></li><li><span>Look, shoot</span><b>drag, click</b></li><li><span>Jump jets</span><b>Space</b></li><li><span>Build</span><b>B</b></li><li><span>Turn into a plane and back</span><b>V</b></li><li><span>Launch, land</span><b>E</b></li><li><span>Star map, in space</span><b>M</b></li></ul>
-  <ul class="ph"><li><span>Drive</span><b>left thumb</b></li><li><span>Look</span><b>drag on the right</b></li><li><span>Turn into a plane and back</span><b>Fly, Drive</b></li></ul>
+  <h3>Driving</h3><ul class="pc"><li><span>Drive</span><b>W A S D</b></li><li><span>Look, shoot</span><b>drag, click</b></li><li><span>Jump jets</span><b>Space</b></li><li><span>Get bricks</span><b>smash things</b></li><li><span>Build</span><b>B</b></li><li><span>Turn into a plane and back</span><b>V</b></li><li><span>Launch, land</span><b>E</b></li><li><span>Star map, in space</span><b>M</b></li></ul>
+  <ul class="ph"><li><span>Drive</span><b>left thumb</b></li><li><span>Look</span><b>drag on the right</b></li><li><span>Get bricks</span><b>smash things</b></li><li><span>Turn into a plane and back</span><b>Fly, Drive</b></li></ul>
   <h3>Flying</h3><ul class="pc"><li><span>Nose down, up</span><b>W S</b></li><li><span>Roll</span><b>A D</b></li><li><span>Barrel roll</span><b>A or D twice</b></li><li><span>Throttle</span><b>E Q</b></li><li><span>Guns, missile</span><b>Space, F</b></li><li><span>Cockpit view</span><b>C</b></li></ul>
   <ul class="ph"><li><span>Steer</span><b>left thumb</b></li><li><span>Throttle</span><b>bar on the right</b></li><li><span>Barrel roll</span><b>tap left side twice</b></li></ul><div class="row"><button id="close" class="go">Close</button><button id="sound" aria-pressed="true">Sound</button><button id="look2">Look: Pixel</button><button id="wipe">Start over</button></div></div></div>
 <div id="menu" hidden><div id="stack"><button id="play" class="go">Play</button><button id="how2">Controls</button><button id="look">Look: pixel</button></div><div id="legal"><a href="privacy.html">Privacy</a> <a href="terms.html">Terms</a></div></div>
