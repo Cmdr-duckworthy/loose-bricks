@@ -24,7 +24,7 @@ const glow = new T.PointLight(0xff7a30, 0, 1, 1); all.add(glow) // always there,
 export function boom(p, r) { // r: about how far the fire reaches
   a.copy(p).normalize(); shell(p, r * 2.2); glow.position.copy(p).addScaledVector(a, r * .4); glow.intensity = 60 + r * 25; glow.distance = r * 7
   for (let i = 0; i < 9; i++) smoke(b.randomDirection().multiplyScalar(r * .35).add(p), V().randomDirection().multiplyScalar(r * 1.5).addScaledVector(a, r), r * (.35 + Math.random() * .35), .5 + Math.random() * .5, 0, 1)
-  for (let i = 0; i < 9; i++) smoke(b.randomDirection().multiplyScalar(r * .5).add(p), V().randomDirection().multiplyScalar(r * .7).addScaledVector(a, r * .8), r * (.3 + Math.random() * .35), 1.4 + Math.random() * 1.6, i % 3 ? 0x8a8094 : 0xd8c4bc, 0, .1 + Math.random() * .25) } // the fire is seen before the smoke
+  for (let i = 0; i < 9; i++) smoke(b.randomDirection().multiplyScalar(r * .5).add(p), V().randomDirection().multiplyScalar(r * .7).addScaledVector(a, r * .8), r * (.16 + Math.random() * .2), .9 + Math.random() * 1.1, i % 3 ? 0x8a8094 : 0xd8c4bc, 0, .1 + Math.random() * .25) } // the fire is seen before the smoke
 
 // Ribbons: the air off the wingtips in a hard turn, two seconds of it
 const LONG = 110, ribbon = [-1, 1].map(() => { const g = new T.BufferGeometry(), idx = []; g.setAttribute('position', new T.BufferAttribute(new Float32Array(LONG * 6), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(LONG * 8).fill(1.2), 4)); for (let i = 0; i < LONG - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setIndex(idx)
