@@ -5,63 +5,64 @@
 <title>Loose Bricks</title>
 <meta name="description" content="Build a brick car, turn it into a plane, beat the walking boss and take its rocket to space.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<meta name="theme-color" content="#1d1a2c">
+<meta name="theme-color" content="#9dcfe6">
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 <style>
-:root{color-scheme:dark;--ink:#1d1a2c;--text:#f7ecd9;--plate:#39434f;--pop:#e23b2e;--sun:#ffc42e;--soft:#ffffff2b}
-*{font-size-adjust:.55!important;font-synthesis:none;box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#1d1a2c;color:var(--text);font:600 15px/1.35 "Jersey 10",ui-monospace,monospace;touch-action:none;user-select:none;-webkit-user-select:none}
+/* Laid out like the booklet in the box: white paper, black print, pale blue for parts, and red only for the one thing to press next */
+:root{color-scheme:light;--ink:#1f262b;--paper:#fff;--parts:#d5e6ee;--line:#1f262b33;--pop:#d3281d;--sun:#ffcb1f}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#9dcfe6;color:var(--ink);font:500 15px/1.35 "Barlow Semi Condensed",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{image-rendering:pixelated;position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-/* A button is a brick: studs on top, light on the upper edge, shade on the lower */
-button{--k:#56626f;--t:var(--text);font:400 16px/1.1 "Jersey 10",ui-monospace,monospace;color:var(--t);background:var(--k);border:0;border-radius:0;min-height:44px;padding:9px 15px 12px;cursor:pointer;touch-action:none;position:relative;box-shadow:inset 0 3px #ffffff40,inset 0 -5px #0000003d}
-button::before{content:"";position:absolute;left:3px;right:3px;top:-6px;height:6px;background:linear-gradient(90deg,#0000 5px,var(--k) 5px 17px,#0000 17px) 0 0/22px 6px round;box-shadow:none;filter:brightness(1.18);pointer-events:none}
-button:active{box-shadow:inset 0 3px #0000003d}button:active::before{top:-3px;height:3px}button:focus-visible,a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
-button.go{--k:var(--pop)}button[aria-pressed=true]{--k:var(--sun);--t:var(--ink)}
+button{font:600 17px/1.1 "Barlow Semi Condensed",sans-serif;color:var(--ink);background:var(--paper);border:0;border-radius:3px;min-height:44px;padding:8px 15px;cursor:pointer;touch-action:none}
+button:active{background:var(--parts)}button.go{background:var(--pop);color:#fff}button.go:active{background:#a91c13}button[aria-pressed=true]{background:var(--sun)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 [hidden]{display:none!important}
-.box{background:var(--plate) radial-gradient(circle at 50% 50%,#ffffff0d 6px,#0000 6.5px) 0 0/22px 22px;box-shadow:inset 0 3px #ffffff26,inset 0 -5px #0000003d}#hud,#menu{text-shadow:2px 2px 0 var(--ink)}#hud button,#menu button{text-shadow:none}
+.box,#card,.sheet{background:var(--paper)}.box button:not(.go,[aria-pressed=true]),.sheet button:not(.go,[aria-pressed=true]){background:var(--parts)}
 #hud{position:fixed;inset:0;pointer-events:none}#hud button{pointer-events:auto}
-#goal{position:absolute;left:12px;top:12px;max-width:min(330px,calc(100% - 170px))}
-#goal b{display:block;font-size:21px;font-weight:850;line-height:1.15}#goal span{font-size:16px;font-weight:550}
-#bars{display:flex;gap:4px;margin-top:7px}#bars i{flex:1;height:9px;max-width:26px;background:#1d1a2c80;border-radius:0}#bars i.on{background:var(--pop)}
-#top{position:absolute;right:12px;top:12px;display:flex;gap:8px;align-items:center}#count{padding:0 6px;height:44px;display:flex;gap:8px;align-items:center;font-size:18px;font-weight:850}
-#count svg{width:22px}
-#radar{position:absolute;inset:auto;right:12px;top:72px;width:128px;height:128px}@media(max-width:700px),(max-height:520px){#radar{width:96px;height:96px}}
-#boss{position:absolute;left:50%;top:104px;transform:translateX(-50%);width:min(380px,calc(100% - 40px));text-align:center;color:#fff;font-size:17px;font-weight:850;text-shadow:2px 2px 0 var(--ink)}
-#boss div{height:12px;background:#1d1a2c99;margin-top:4px;overflow:hidden}#boss i{display:block;height:100%;background:var(--pop)}
-#sight{position:absolute;left:50%;top:44%;width:30px;height:30px;margin:-15px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 1.5px #1d1a2c88,inset 0 0 0 1.5px #1d1a2c88}#sight.lock{border-color:var(--pop);transform:scale(.75)}
-.mark{position:absolute;left:0;top:0;color:#fff;font-size:13px;font-weight:800;text-align:center;white-space:nowrap;text-shadow:2px 2px 0 var(--ink);will-change:transform}
-.mark::before{content:"";display:block;width:14px;height:14px;margin:0 auto 4px;background:var(--c,var(--pop));border:2.5px solid #fff;transform:rotate(45deg)}
-#say{position:absolute;left:50%;top:24%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 48px);text-align:center;font-size:26px;transition:opacity .2s}
-#act{position:absolute;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);font-size:19px;padding:14px 22px}#act:active{transform:translate(-50%,2px)}
-#left{position:absolute;left:14px;bottom:calc(18px + env(safe-area-inset-bottom));display:flex;gap:8px}
-#pads{position:absolute;right:16px;bottom:calc(22px + env(safe-area-inset-bottom));display:none;gap:12px;align-items:end}
+/* The step you are on, numbered as in the booklet */
+#goal{position:absolute;left:12px;top:12px;max-width:min(330px,calc(100% - 196px));background:var(--paper);border-radius:3px;padding:7px 14px 9px 12px;display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-content:center}
+#goal::before{content:attr(data-n);font-size:46px;font-weight:700;line-height:.9;grid-row:1/4;align-self:center}#goal[data-n=""]::before{display:none}#goal[data-n=""]>*{grid-column:1/3}#goal>*{grid-column:2}
+#goal b{font-size:19px;font-weight:700;line-height:1.15}#goal span{font-size:15px;font-variant-numeric:tabular-nums}
+#bars{display:flex;gap:3px;margin-top:5px}#bars i{flex:1;height:7px;max-width:24px;background:var(--parts)}#bars i.on{background:var(--pop)}
+#top{position:absolute;right:12px;top:12px;display:flex;gap:8px}#count{background:var(--parts);border-radius:3px;padding:0 12px 0 9px;height:44px;display:flex;gap:6px;align-items:center;font-size:19px;font-weight:700}#count svg{width:30px}
+#radar{position:absolute;inset:auto;right:12px;top:66px;width:128px;height:128px}@media(max-width:700px),(max-height:520px){#radar{width:96px;height:96px}}
+#boss{position:absolute;left:50%;top:104px;transform:translateX(-50%);width:min(340px,calc(100% - 40px));background:var(--paper);border-radius:3px;padding:6px 12px 10px;font-weight:700}
+#boss div{height:8px;background:var(--parts);margin-top:4px}#boss i{display:block;height:100%;background:var(--pop)}
+#sight{position:absolute;left:50%;top:44%;width:26px;height:26px;margin:-13px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px var(--ink)}#sight.lock{border-color:var(--pop);transform:scale(.75)}
+.mark{position:absolute;left:0;top:0;background:var(--paper);padding:2px 7px 3px;border-radius:3px;font-size:14px;font-weight:600;line-height:1.2;white-space:nowrap;will-change:transform}
+.mark::after{content:"";position:absolute;left:50%;top:100%;margin-left:-7px;border:7px solid #0000;border-top:9px solid var(--c,var(--pop));border-bottom:0}
+#say{position:absolute;left:50%;top:22%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 48px);background:var(--paper);border-radius:3px;padding:7px 14px 8px;text-align:center;font-size:20px;font-weight:600;line-height:1.2}
+#act{position:absolute;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);font-size:20px;padding:14px 24px}
+#left{position:absolute;left:14px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:6px}
+#pads{position:absolute;right:16px;bottom:calc(22px + env(safe-area-inset-bottom));display:none;gap:10px;align-items:end}
 .touch #pads{display:flex}.touch #left{bottom:calc(196px + env(safe-area-inset-bottom));flex-direction:column;align-items:start}.touch #act{bottom:calc(196px + env(safe-area-inset-bottom))}
-#pads button{width:84px;height:84px;padding:0}#pads #fire{width:104px;height:104px;font-size:20px}
-#lever{display:none;width:46px;height:170px;position:relative;background:#1d1a2c99;box-shadow:0 0 0 3px var(--ink);pointer-events:auto;touch-action:none}#lever i{position:absolute;inset:auto 0 0;height:0;background:var(--pop);pointer-events:none}[data-mode=fly] #lever{display:block;grid-row:1/3;grid-column:2;height:206px}[data-mode=fly] #pads{grid-template-columns:auto auto;justify-items:end}.touch[data-mode=fly] #pads{display:grid}
-#stick{position:absolute;width:120px;height:120px;margin:-60px;border:3px solid #fffb;border-radius:50%;display:none}#stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:#fffd}
-#keys{position:absolute;right:16px;bottom:16px;color:#fff;font-size:14px;text-shadow:2px 2px 0 var(--ink);text-align:right}.touch #keys{display:none}
-#fuel{position:absolute;left:50%;top:calc(44% + 30px);width:84px;height:7px;margin-left:-42px;border:1.5px solid #1d1a2c;background:#fff8}#fuel i{display:block;height:100%;background:var(--sun)}
-.sheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(760px,100%);background:var(--plate);box-shadow:inset 0 3px #ffffff26;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
-#tray{display:flex;margin-top:0;gap:8px;overflow-x:auto;touch-action:pan-x;padding:2px 2px 8px}#tray button{--k:#2c343e;flex:none;width:92px;padding:4px 4px 7px;font-size:13px;line-height:1.15}#tray img{display:block;width:70px;height:62px;margin:0 auto 3px;object-fit:contain}#tray button::before,#paint button::before{display:none}#tray button[aria-pressed=true]{--k:var(--sun)}#paint button{box-shadow:0 0 0 2px #ffffff59}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#paint{flex-wrap:nowrap;gap:5px!important}#paint button{flex:1;max-width:60px;padding:0}#paint button[aria-pressed=true]{box-shadow:inset 0 0 0 4px var(--text)}
-#stats{font-size:14px;margin:0 0 8px;display:flex;justify-content:space-between;gap:10px}
+#pads button{width:80px;height:80px;padding:0}#pads #fire{width:104px;height:104px;font-size:22px}
+#lever{display:none;width:46px;height:170px;position:relative;background:var(--paper);border-radius:3px;pointer-events:auto;touch-action:none}#lever i{position:absolute;inset:auto 0 0;height:0;background:var(--sun);pointer-events:none}[data-mode=fly] #lever{display:block;grid-row:1/3;grid-column:2;height:194px}[data-mode=fly] #pads{grid-template-columns:auto auto;justify-items:end}.touch[data-mode=fly] #pads{display:grid}
+#stick{position:absolute;width:120px;height:120px;margin:-60px;border:2px solid #fff;border-radius:50%;display:none}#stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:#fff}
+#keys{position:absolute;right:14px;bottom:16px;background:var(--paper);border-radius:3px;padding:5px 10px 6px}#keys:empty,.touch #keys{display:none}
+#fuel{position:absolute;left:50%;top:calc(44% + 30px);width:84px;height:6px;margin-left:-42px;background:var(--paper)}#fuel i{display:block;height:100%;background:var(--pop)}
+.sheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(760px,100%);padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
+.sheet{opacity:.999} /* or Chromium leaves out the wrong part of the picture behind a solid full-width sheet */
+/* The parts list */
+#tray{display:flex;overflow-x:auto;touch-action:pan-x;background:var(--parts);margin:0 -14px 10px;padding:6px 14px}#tray button{flex:none;width:88px;padding:4px;font-size:14px}#tray img{display:block;width:70px;height:62px;margin:0 auto 1px;object-fit:contain}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}#paint{flex-wrap:nowrap;margin-top:8px}#paint button{flex:1;max-width:60px;padding:0;background:var(--k)!important;border:1px solid var(--line)}#paint button[aria-pressed=true]{border:0;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 6px var(--paper)}
+#stats{margin:0 0 8px;display:flex;justify-content:space-between;gap:10px;font-weight:600}
 #btop{position:fixed;left:12px;right:12px;top:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}#btop button{pointer-events:auto}
 #menu{position:fixed;inset:0;pointer-events:none}#menu>*{pointer-events:auto}
-/* The menu is three bricks stacked a stud out of line, so only the top one shows its studs */
-#stack{position:absolute;left:max(4vw,20px);bottom:calc(max(7vh,28px) + env(safe-area-inset-bottom));display:flex;flex-direction:column}#stack button{width:264px;text-align:left;font-size:22px;min-height:52px;padding-left:18px}#stack .go{font-size:32px;min-height:66px}#stack button+button::before{display:none}#stack button:nth-child(2){--k:var(--sun);--t:var(--ink);margin-left:22px}#stack button:nth-child(3){--k:#1f6fd0}
-#legal{position:absolute;right:16px;bottom:calc(8px + env(safe-area-inset-bottom))}#legal a{color:var(--text);font-size:15px;display:inline-block;padding:12px 6px}
+#stack{position:absolute;left:max(4vw,20px);bottom:calc(max(6vh,28px) + env(safe-area-inset-bottom));display:grid;grid-template-columns:auto auto;gap:6px}#stack button{min-height:48px}#stack .go{grid-column:1/3;font-size:30px;font-weight:700;min-height:68px;text-align:left;padding-left:18px}
+#legal{position:absolute;right:16px;bottom:calc(8px + env(safe-area-inset-bottom));background:var(--paper);border-radius:3px;padding:0 6px}#legal a{color:var(--ink);display:inline-block;padding:12px 6px}
+@media(max-width:700px){#stack{right:20px;bottom:calc(72px + env(safe-area-inset-bottom))}}
 h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#card{padding:16px 18px;text-align:center}#card h2,.panel h2{margin:0 0 4px;font-size:32px;font-weight:400;line-height:1.05}#card p{margin:0 auto 14px;max-width:34em;font-size:16px;font-weight:550}
-.panel{z-index:2;position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:#1d1a2cd9}.panel>div{width:min(460px,100%);max-height:100%;overflow:auto;padding:20px}
-.panel ul{padding:0;margin:12px 0;list-style:none}.panel li{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-top:2px solid var(--soft);font-size:15px}.panel li b{color:var(--sun);font-weight:400;white-space:nowrap}.panel h3{margin:16px 0 4px;font-size:19px;font-weight:400}.touch .pc,body:not(.touch) .ph{display:none}.panel ul{margin:0}#how .row{margin-top:18px}
-#stars{display:grid;gap:8px;margin:14px 0}#stars button{display:flex;justify-content:space-between;text-align:left}#stars small{font-weight:600}
-#wait{position:fixed;inset:0;display:grid;place-items:center;color:#fff;font-size:20px;font-weight:800;background:#1d1a2c}
-@media(max-width:700px){#act{bottom:calc(84px + env(safe-area-inset-bottom))}#keys{bottom:82px;left:16px;display:none}}
+h2,h3{font-weight:700;line-height:1.1}#card h2,.panel h2{margin:0 0 6px;font-size:28px}#card p{margin:0 0 14px;max-width:34em;font-size:17px}
+.panel{z-index:2;position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:var(--parts)}.panel>div{width:min(460px,100%);max-height:100%;overflow:auto;padding:22px;border-radius:3px}
+.panel ul{padding:0;margin:0;list-style:none}.panel li{display:flex;justify-content:space-between;gap:14px;padding:6px 0;border-top:1px solid var(--line);font-size:16px}.panel li b{font-weight:700;white-space:nowrap}.panel h3{margin:16px 0 6px;font-size:18px}.touch .pc,body:not(.touch) .ph{display:none}#how .row{margin-top:18px}
+#stars{display:grid;gap:6px;margin:14px 0}#stars button{display:flex;justify-content:space-between;text-align:left}#stars small{font-weight:500}
+#wait{position:fixed;inset:0;display:grid;place-items:center;font-size:20px;font-weight:600;background:#9dcfe6}
+@media(max-width:700px){#act{bottom:calc(84px + env(safe-area-inset-bottom))}#keys{display:none}}
 @media(max-height:520px){#boss{top:14px}#act{bottom:16px!important}.touch #left{bottom:18px;left:42%;flex-direction:row;display:flex}.touch #act{left:36%}#tray img{height:44px}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
@@ -70,7 +71,7 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 <div id="hud" hidden>
   <div id="marks"></div>
   <div id="goal"><b></b><span></span><div id="bars"><i></i><i></i><i></i><i></i><i></i></div></div>
-  <div id="top"><div id="count" aria-label="Loose bricks"><svg viewBox="0 0 22 20" aria-hidden="true"><path d="M2 7h18v11H2zM4 3h5v4H4zM13 3h5v4h-5z" fill="#ff5a1f" stroke="#1d1a2c" stroke-width="2" stroke-linejoin="round"/></svg><span>0</span></div><button id="help">Help</button></div>
+  <div id="top"><div id="count" aria-label="Loose bricks"><svg viewBox="0 0 30 24" aria-hidden="true"><path d="M2 9 15 15v8L2 17z" fill="#d3281d"/><path d="M28 9 15 15v8l13-6z" fill="#a91c13"/><path d="M15 3 28 9l-13 6L2 9z" fill="#ee4a3a"/><path d="M6 7v2a4 2 0 0 0 8 0V7zM16 7v2a4 2 0 0 0 8 0V7z" fill="#a91c13"/><ellipse cx="10" cy="7" rx="4" ry="2" fill="#ff7263"/><ellipse cx="20" cy="7" rx="4" ry="2" fill="#ff7263"/></svg><span>0</span></div><button id="help">Help</button></div>
   <canvas id="radar" hidden aria-label="Map: red is the boss, orange are enemies"></canvas>
   <div id="boss" hidden><span></span><div><i></i></div></div>
   <div id="sight"></div><div id="fuel"><i></i></div>
@@ -86,7 +87,7 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   <div class="sheet"><p id="stats"><span></span><span></span></p>
     <div id="tray"></div>
     <div class="row" style="justify-content:space-between"><div class="row" id="tools"><button data-k="add" aria-pressed="true">Add</button><button data-k="cut" aria-pressed="false">Remove</button><button data-k="paint" aria-pressed="false">Paint</button></div><div class="row"><button data-p="0">Buggy</button><button data-p="1">Tank</button><button data-p="2">Glider</button></div></div>
-    <div class="row" id="paint" style="margin-top:8px"></div></div>
+    <div class="row" id="paint"></div></div>
 </div>
 <div id="card" class="sheet" hidden><h2></h2><p></p><button class="go"></button></div>
 <div id="chart" class="panel" hidden><div class="box"><h2>Star map</h2><p>Point the ship at the star you pick and hold boost.</p><div id="stars"></div><button id="nomap">Close</button></div></div>

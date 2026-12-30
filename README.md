@@ -10,7 +10,7 @@ You start on Tansy, a small round planet made of bricks. To leave, you need two 
 
 After that you can fly to Cinder, find an AA battery, take a hyperdrive and jump to other stars. Those are made up as you go.
 
-A day lasts twelve minutes, from golden hour through sunset and a starry night back to morning. The seas are loose bricks too. Machines float and leave a wake, heavy ones sit lower, and wheels are slower in water than on land.
+A day lasts twelve minutes, from noon through evening and a starry night back to morning. The seas are loose bricks too. Machines float and leave a wake, heavy ones sit lower, and wheels are slower in water than on land.
 
 Parts that get shot off are gone. Rebuild with loose bricks in a fight, or open the builder when it is quiet.
 
@@ -46,11 +46,11 @@ There is no build step. Serve the folder and open it:
 - `game.js`: driving, fighting, flying, building and the screen
 - `planet.js`: planets, seas, scenery and clouds
 - `bricks.js`: every part and the rare items
-- `sky.js`: the hours of the day, far air, sun rays and big pixels, brought over from Pixel Jet
+- `sky.js`: the hours of the day, the flat banded sky, and the big pixels brought over from Pixel Jet
 - `sound.js`: sound effects
 - `flight.js`: Pixel Jet's flight model and thumb steering
 - `planes.js`: the two planes, brick by brick
-- `flair.js`: smoke, fire, blasts, wingtip ribbons and the round map, after Pixel Jet's
+- `flair.js`: smoke, fire and blasts made of bricks, wingtip ribbons and the round map
 
 If pictures come late, the game steps its detail down by itself (`LEVELS` in `game.js`), the way Pixel Jet does. To try a step, type `LB.setDetail(3)` in the browser's console. 0 is the finest.
 
