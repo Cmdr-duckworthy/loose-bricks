@@ -80,7 +80,7 @@ export class Flight {
 // Phones: the plane banks, turns and climbs towards where the thumb points, by itself. x right, y up, both -1 to 1. floor(x, z): land or sea, whichever is on top
 const way = new Vector3(), side = new Vector3(), over = new Vector3(), body = new Vector3(), right = new Vector3()
 export function flyTo(p, x, y, input, floor) {
-  const k = p.spec.slow, v = Math.max(p.speed, 40 * k), air = v / k, lowest = (x, z) => floor(x, z) + (p.wheels ? p.spec.stand - 3.5 : 14)
+  const k = p.spec.slow, v = Math.max(p.speed, 40 * k), air = v / k, lowest = (x, z) => floor(x, z) + (p.wheels ? p.spec.stand - 3.5 : 20)
   if (p.landed) { p.held = 0; input.roll = x; input.pitch = y > .5 ? 1 : 0; return }
   const go = way.copy(p.vel).divideScalar(v); side.set(-go.z, 0, go.x); if (side.lengthSq() < .06) side.set(1, 0, 0).applyQuaternion(p.q); side.normalize(); over.crossVectors(side, go); body.set(0, 1, 0).applyQuaternion(p.q)
   p.looping = y > .92 && p.away <= 0 && (p.looping && (body.y < .5 || Math.abs(go.y) > .3) || body.y > 0 && p.pos.y - floor(0, 0) > 100) // Pixel Jet asks for 330 here. A small planet has no such room
@@ -88,7 +88,7 @@ export function flyTo(p, x, y, input, floor) {
   p.held = p.wheels ? 0 : y ? clamp(go.y, -.5, .5) : p.held * Math.exp(-DT / 3)
   let climb = y > 0 ? y * .95 : y * .85 || p.held; if (!y && p.away > 0) climb = .22
   const near = p.wheels || y >= 0 || go.y < -.3 ? 1 : 1 - .45 * clamp(-y * 1.5, 0, 1) * Math.min(1, (150 / v) ** 4) * clamp((p.pos.y - lowest(0, 0)) / 40, 0, 1), slow = p.wheels ? 1.2 : 1.6 + clamp(Math.abs(p.bank) - .9, 0, 1.6) * .5
-  for (const s of [.5, slow, 2.4]) { const n = s * near, need = (lowest(p.vel.x * n, p.vel.z * n) + 1.5 * !p.wheels - p.pos.y) / (v * n); if (s < 2 || need > 0) climb = Math.max(climb, Math.min(need, .85)) }
+  for (const s of [.5, .9, slow, 2.4, 3.2]) { const n = s * near, need = (lowest(p.vel.x * n, p.vel.z * n) + 1.5 * !p.wheels - p.pos.y) / (v * n); if (s < 2 || need > 0) climb = Math.max(climb, Math.min(need, .85)) }
   if (!p.wheels && go.y < 0 && p.pos.y - Math.max(...[0, .6, 1.7].map(s => lowest(p.vel.x * s, p.vel.z * s))) < v * v / 85 / k / Math.min(1, p.spec.pitch) * (1 - Math.sqrt(1 - go.y * go.y)) - (.4 + Math.max(0, Math.abs(p.bank) - 1) * .4) * v * go.y) climb = Math.max(climb, 0)
   const most = clamp(.0068 * air * air * k / G * (1 + .7 * sweet(air)), 1.2, (6.5 + 3 * sweet(air)) * k), turn = x * Math.abs(x) ** .3 * most
   let lift = Math.sqrt(Math.max(0, 1 - go.y * go.y)) + clamp((climb - go.y) * 12, -most, most); p.under = lift < 0 && (p.under || Math.abs(x) > .3 || go.y > .8)
