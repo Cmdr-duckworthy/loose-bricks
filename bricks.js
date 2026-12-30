@@ -6,7 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 // Edges that turn away from you catch the sky, so machines and trees stand out from what is behind them
 export const plastic = new T.MeshStandardMaterial({ vertexColors: true, roughness: .28, metalness: 0, envMapIntensity: .46 })
 plastic.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float lamp;varying float vLamp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLamp=lamp;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLamp;').replace('#include <opaque_fragment>', `#ifdef USE_FOG
-  outgoingLight+=pow(sky[1],vec3(2.2))*(.12+diffuseColor.rgb)*.6*pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);outgoingLight+=vLamp*sky[13].x*vec3(1.7,.95,.35);
+  outgoingLight+=pow(sky[1],vec3(2.2))*(.12+diffuseColor.rgb)*.22*pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);outgoingLight+=vLamp*sky[8].x*vec3(1.7,.95,.35);
   #endif
   #include <opaque_fragment>`) } // lamp: a window, lit after dark. Shapes without one read 0
 export const tinted = new T.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: 0, envMapIntensity: .42 }) // for instances, coloured one by one
@@ -67,22 +67,22 @@ export const columnFar = shade([block(1, 1, 1, -.5, true)]), cloudBrick = shade(
 export const painted = (n, joints) => { const m = tinted.clone(); m.onBeforeCompile = s => {
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL,vF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL=position+vec3(.5,0.,.5);vF=normal;')
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vL,vF;').replace('#include <color_fragment>', `#include <color_fragment>
-  ${joints ? 'totalEmissiveRadiance*=pow(sky[7],vec3(2.2))*(1.-.8*sky[13].x);' : ''}
+  ${joints ? 'totalEmissiveRadiance*=pow(sky[4],vec3(2.2))*(1.-.8*sky[8].x);' : ''}
   { vec2 u=vL.xz*float(${n}),w=fwidth(u);float far=1.-smoothstep(.25,.9,max(w.x,w.y));
     {vec2 g=abs(fract(vL.xz)-.5),h=fwidth(vL.xz);vec2 k=smoothstep(.5-h*1.2-.008,vec2(.5),g)*(1.-smoothstep(.05,.3,h));if(vF.y>.5)diffuseColor.rgb*=1.-.4*max(k.x,k.y);}
     if(vF.y>.5){vec2 p=fract(u)-.5;float r=length(p),b=max(w.x,w.y)*.7+.02;float top=1.-smoothstep(.3-b,.3+b,r),rim=smoothstep(.28,.32,r)*(1.-smoothstep(.36,.46+b,r));diffuseColor.rgb*=mix(1.,1.+.22*top-.3*rim*(.6+.6*dot(p/max(r,.01),vec2(.7,.7))),far);}
-    ${joints ? `vec3 q=vL*vec3(2.,2.,2.);q.xz+=.5*mod(floor(q.y+.001),2.);vec3 e=abs(fract(q)-.5),f=fwidth(q);vec3 l=smoothstep(.5-f*1.4-.018,vec3(.5),e)*(1.-smoothstep(.1,.5,f));float j=abs(vF.y)>.5?max(l.x,l.z):max(l.y,abs(vF.x)>.5?l.z:l.x);diffuseColor.rgb*=1.-.28*j;` : ''} }`) }; m.customProgramCacheKey = () => `painted${n}${joints}`; if (joints) { m.emissive.setHex(0xffffff); m.emissiveIntensity = .22 } return m }
+    ${joints ? `vec3 q=vL*vec3(2.,2.,2.);q.xz+=.5*mod(floor(q.y+.001),2.);vec3 e=abs(fract(q)-.5),f=fwidth(q);vec3 l=smoothstep(.5-f*1.4-.018,vec3(.5),e)*(1.-smoothstep(.1,.5,f));float j=abs(vF.y)>.5?max(l.x,l.z):max(l.y,abs(vF.x)>.5?l.z:l.x);diffuseColor.rgb*=1.-.28*j;` : ''} }`) }; m.customProgramCacheKey = () => `painted${n}${joints}`; if (joints) { m.emissive.setHex(0xffffff); m.emissiveIntensity = .4 } return m }
 // The sea: see-through bricks that ride up and down. swell() in planet.js is the same sum, so what floats sits on what you see
 export const SEA = { t: { value: 0 }, foam: { value: new T.Color() }, glow: { value: 0 } }
 const wavy = m => { const was = m.onBeforeCompile, key = m.customProgramCacheKey(); m.transparent = true; m.onBeforeCompile = s => { was(s); Object.assign(s.uniforms, SEA)
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float t;varying float vH;varying vec3 vG;').replace('#include <begin_vertex>', `#include <begin_vertex>
   {vec3 c=instanceMatrix[3].xyz;float r=length(c);c*=${RADIUS}./r;float s=.1*sin(dot(c,vec3(.31,.17,.23))+t*1.3)+.07*sin(dot(c,vec3(-.19,.37,.29))+t*1.9)+.035*sin(dot(c,vec3(.9,-.7,.6))+t*2.7);transformed.y+=s/${DEEP}.;vH=s+r-${RADIUS}.;vG=vec3(position.xz+.5,normal.y>.5?fract(sin(dot(floor(c*3.),vec3(12.99,78.23,37.72)))*4375.85):-1.);}`)
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 foam;uniform float glow,t;varying float vH;varying vec3 vG;').replace('#include <opaque_fragment>', `outgoingLight+=diffuseColor.rgb*glow;float edge=pow(1.-saturate(dot(normal,normalize(vViewPosition))),4.);diffuseColor.a=min(1.,diffuseColor.a+edge*.3);
-  {float fogD_=length(vFogP);vec3 d=vFogP/fogD_,n=transpose(mat3(viewMatrix))*normal,r=reflect(d,n);r+=sky[12]*max(0.,.05-dot(r,sky[12]));
+  {float fogD_=length(vFogP);vec3 d=vFogP/fogD_,n=transpose(mat3(viewMatrix))*normal,r=reflect(d,n);r+=sky[7]*max(0.,.05-dot(r,sky[7]));
     outgoingLight=mix(outgoingLight,skyCol(normalize(r)),(1.-glow)*.65*pow(1.-saturate(-dot(d,n)),3.)); // the sky lies on the water
-    float moon=step(.5,sky[13].x),path=smoothstep(.86,1.,dot(flatten(d),flatten(moon>.5?sky[11]:sky[10])));path*=path*(1.-glow)*(1.-sky[13].y);
+    float moon=step(.5,sky[8].x),path=smoothstep(.86,1.,dot(flatten(d),flatten(moon>.5?sky[6]:sky[5])));path*=path*(1.-glow)*(1.-sky[8].y);
     if(vG.z>=0.){vec2 stud=floor(vG.xy);float id=floor(vG.z*997.+.5)/997.;float w=fract(id*7.+dot(stud,vec2(.37,.61))),tw=fract(sin((w+floor(t*2.2+w*7.)*.61)*127.1)*43758.5),top=smoothstep(.34,.28,length(fract(vG.xy)-.5)); // glints: Pixel Jet's, one to a stud
-      float on=step(.994-.34*path*smoothstep(3.,28.,fogD_),tw)*max(top,smoothstep(.2,.6,fwidth(vG.x)));outgoingLight+=on*mix(pow(sky[7],vec3(2.2)),vec3(1.,.86,.55),path*(1.-moon))*(.5+1.3*path);diffuseColor.a=max(diffuseColor.a,on);}}
+      float on=step(.994-.34*path*smoothstep(3.,28.,fogD_),tw)*max(top,smoothstep(.2,.6,fwidth(vG.x)));outgoingLight+=on*mix(pow(sky[4],vec3(2.2)),vec3(1.,.86,.55),path*(1.-moon))*(.5+1.3*path);diffuseColor.a=max(diffuseColor.a,on);}}
   #include <opaque_fragment>`).replace('#include <color_fragment>', `#include <color_fragment>
   {float k=smoothstep(.14,.5,vH);diffuseColor.rgb=mix(diffuseColor.rgb*(1.+.9*clamp(vH,-.3,.2)),foam,k*.8);diffuseColor.a=min(1.,diffuseColor.a+k*.3);}`) }; m.customProgramCacheKey = () => 'sea' + key; return m }
 export const RADIUS = 100, water = wavy(new T.MeshStandardMaterial({ vertexColors: true, roughness: .14, envMapIntensity: .7 })), waterFar = wavy(painted(1))
